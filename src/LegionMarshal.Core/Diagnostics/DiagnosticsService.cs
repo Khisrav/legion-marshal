@@ -42,7 +42,9 @@ public sealed class DiagnosticsService(
     BatteryService batteryService,
     SensorService sensors,
     TogglesService toggles,
-    Fans.FanControlService fans)
+    Fans.FanControlService fans,
+    Tuning.UndervoltService undervolt,
+    Tuning.GpuTuningService gpuTuning)
 {
     private static readonly TimeSpan SectionTimeout = TimeSpan.FromSeconds(20);
 
@@ -76,6 +78,8 @@ public sealed class DiagnosticsService(
         await Section(sb, "Battery", BatterySection).ConfigureAwait(false);
         await Section(sb, "NVIDIA / NVAPI", NvidiaSection).ConfigureAwait(false);
         await Section(sb, "PawnIO", PawnIOSection).ConfigureAwait(false);
+        await Section(sb, "Undervolt (Intel OC mailbox via PawnIO, read-only)", UndervoltSection).ConfigureAwait(false);
+        await Section(sb, "GPU tuning profiles (NVIDIA clocks)", GpuTuningSection).ConfigureAwait(false);
         await Section(sb, "Keyboard / HID", KeyboardSection).ConfigureAwait(false);
         await Section(sb, "Conflicting software", ConflictSection).ConfigureAwait(false);
         await Section(sb, "Autostart", StartupSection).ConfigureAwait(false);
@@ -404,7 +408,19 @@ public sealed class DiagnosticsService(
         const string key = @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO";
         sb.AppendLine($"Version: {Registry.GetValue(key, "DisplayVersion", null) ?? "<unknown>"}");
         sb.AppendLine($"Location: {Registry.GetValue(key, "InstallLocation", null) ?? "<unknown>"}");
-        sb.AppendLine("MSR module load test: Phase 3.");
+        sb.AppendLine("MSR module load test and mailbox state: see the Undervolt section.");
+        return Task.CompletedTask;
+    }
+
+    private Task UndervoltSection(StringBuilder sb)
+    {
+        sb.Append(undervolt.DiagnosticsText());
+        return Task.CompletedTask;
+    }
+
+    private Task GpuTuningSection(StringBuilder sb)
+    {
+        sb.Append(gpuTuning.DiagnosticsText());
         return Task.CompletedTask;
     }
 

@@ -7,8 +7,8 @@ A lightweight tray utility for Lenovo Legion laptops. It looks and behaves like
 > **Not affiliated with Lenovo.** Legion Marshal is an independent community project. It is not
 > endorsed or supported by Lenovo. "Lenovo" and "Legion" are trademarks of Lenovo.
 
-**Status: Phase 2 (Fans + Power) built, awaiting test on the laptop.** Phase 1 (modes, GPU, screen,
-battery, Extra toggles) has had a first test round. Undervolting comes in Phase 3. See [PLAN.md](PLAN.md)
+**Status: Phase 3 (undervolt / GPU tuning) built, awaiting test on the laptop.** Phase 1 (modes, GPU, screen,
+battery, Extra toggles) has had a first test round; Phase 2 (Fans + Power) is in its second round. See [PLAN.md](PLAN.md)
 for the roadmap and [TESTING.md](TESTING.md) for test steps.
 
 Primary test device: Legion Pro 5 16IAX10 (Core Ultra 7 255HX, RTX 5070 Laptop). Other Legion,
@@ -39,7 +39,11 @@ doesn't support is hidden.
 | Fan safety guard: full speed if CPU ≥ 95 °C, GPU ≥ 85 °C or chipset ≥ 80 °C under a curve slower than the firmware's | Phase 2 |
 | Window stays open when another window gets focus (G-Helper auto-hide optional), Keep on top button | Phase 2 |
 | Firmware probes (native override, fan level 0, per-fan tables), self-reverting | Phase 2 |
-| NVIDIA clock offsets, Intel/AMD CPU undervolt | Phase 3 |
+| Fans + Power window: CPU / GPU / Advanced tabs (G-Helper navigation); unsupported tabs hidden | Phase 3 |
+| NVIDIA core / memory clock offset and core clock limit per mode (ranges from the driver, capped like G-Helper); never touches the dGPU in Eco | Phase 3 |
+| Intel CPU undervolt per mode, core + cache 0 to -150 mV (PawnIO IntelMSR, OC mailbox 0x150), with a lock probe | Phase 3 |
+| Undervolt safety: new values persistent only after 30 s without a crash, crash flag resets to stock on the next start, Reset to stock, re-apply + verify after resume / mode / AC change | Phase 3 |
+| AMD Curve Optimizer | Not implemented (documented stub; hidden) |
 | Automations (AC/battery, games, resume) | Phase 4 |
 | Keyboard backlight / RGB | Phase 5 |
 
@@ -49,7 +53,8 @@ doesn't support is hidden.
 - Administrator rights: the app asks for elevation at start. Lenovo's WMI methods, the autostart
   task and PawnIO all need it.
 - [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) (or the SDK to build)
-- [PawnIO](https://pawnio.eu) for sensors and undervolting (Phase 3). Never WinRing0.
+- [PawnIO](https://pawnio.eu) for Intel undervolting (Phase 3). The signed IntelMSR module is bundled (from
+  PawnIO.Modules, the copy G-Helper ships); the driver itself must be installed. Never WinRing0.
 - Quit Lenovo Legion Toolkit while using Legion Marshal: both drive the same firmware interface.
 
 ## Build and run
@@ -67,7 +72,7 @@ Command-line options:
 | `--diag` | Writes the diagnostics report and exits (prints the path in a console) |
 | `--autostart` | Used by the autostart task: starts hidden in the tray |
 | `--trace` | Also enables the LLT library's verbose trace log (`%AppData%\LegionMarshal\llt\log`) |
-| `--render-ui <file.png> [--render-all]` | Developer aid: draws the main window to a PNG without showing it. `--render-all` shows every section with a sample state (no hardware access) and also writes `<file>-extra.png` and `<file>-fans.png` for the Extra and Fans + Power windows |
+| `--render-ui <file.png> [--render-all]` | Developer aid: draws the main window to a PNG without showing it. `--render-all` shows every section with a sample state (no hardware access) and also writes `<file>-extra.png`, `<file>-fans.png`, `<file>-fans-gpu.png` and `<file>-fans-uv.png` for the Extra window and the three tabs of Fans + Power |
 
 ## Files
 
@@ -75,7 +80,8 @@ Everything lives in `%AppData%\LegionMarshal`:
 
 | Path | Contents |
 |---|---|
-| `config.json` | Settings (one JSON file, per-profile keys like `pl1_turbo`). Phase 1 keys: `auto_mode_switch`, `mode_ac`, `mode_battery`, `allow_all_modes_on_battery`, `screen_auto` (all off/absent by default). Phase 2 keys per mode: `fan_curve_<mode>`, `fan_apply_<mode>`, `power_apply_<mode>`, `pl1_<mode>` etc., `native_<mode>`; `probe_*` results, `guard_cpu` / `guard_gpu` (default 95 / 85), `virtual_profile` |
+| `config.json` | Settings (one JSON file, per-profile keys like `pl1_turbo`). Phase 1 keys: `auto_mode_switch`, `mode_ac`, `mode_battery`, `allow_all_modes_on_battery`, `screen_auto` (all off/absent by default). Phase 2 keys per mode: `fan_curve_<mode>`, `fan_apply_<mode>`, `power_apply_<mode>`, `pl1_<mode>` etc., `native_<mode>`; `probe_*` results, `guard_cpu` / `guard_gpu` (default 95 / 85), `virtual_profile`. Phase 3 keys per mode: `gpu_core_<mode>`, `gpu_memory_<mode>`, `gpu_clock_limit_<mode>`, `gpu_apply_<mode>`, `uv_core_<mode>`, `uv_cache_<mode>`, `uv_apply_<mode>`, `uv_ok_<mode>` (last value that ran 30 s without a crash); `probe_uv_lock`, `probe_nv_range`; optional caps `min_gpu_core` / `max_gpu_core` (default -250 / 250), `min_gpu_memory` / `max_gpu_memory` (-500 / 500), `min_gpu_clock` (400) |
+| `undervolt-trial.txt` | Crash flag: exists only during the 30 s after a new undervolt is written. Found at start = the last run crashed: stock voltages, Apply unticked |
 | `log.txt` | Log, G-Helper style. Every hardware write logs the value written and read back |
 | `diag\diag_*.txt` | Diagnostics reports |
 | `llt\` | The LLT library's own settings and trace logs (kept apart from an installed LLT) |

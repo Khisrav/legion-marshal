@@ -42,7 +42,8 @@ To see all local changes: `git -C external/LenovoLegionToolkit diff`
 | Library behaviour | How we handle it |
 |---|---|
 | `NVAPI` helper is `internal` | Own adapter `Core/Hardware/NvidiaGpu.cs` on the same NvAPIWrapper package |
-| `GPUOverclockController` clamps core offset to 0..+500 MHz | Phase 3 uses `NvidiaGpu` directly |
+| `GPUOverclockController` clamps core offset to 0..+500 MHz | `Core/Tuning/GpuTuningService.cs` writes P0 offsets through NvAPIWrapper itself (ranges from DeltaRange). LLT's controller is never resolved, so its display-arrival listener never re-applies LLT's own (disabled) overclock store |
+| No MSR write path in the library (LibreHardwareMonitor's bundled IntelMSR module is read-only) | `Core/Tuning/PawnIoMsr.cs` loads the signed IntelMSR module with `ioctl_write_msr` (bundled, from G-Helper) |
 | `SpectrumKeyboardBacklightController` needs an `IScreenCapture` from the WPF app | `Core/Boot/NullScreenCapture.cs` (black frame) |
 | Listeners need `IMainThreadDispatcher` from the WPF app | `Core/Boot/MainThreadDispatcher.cs` (WinForms) |
 | `GetMinimumFanTableAsync` / `IsValidFanTableAsync` block 0% | Phase 2 writes fan tables through the public `WMI.LenovoFanMethod` wrapper |

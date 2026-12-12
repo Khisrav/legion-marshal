@@ -6,6 +6,7 @@ using LegionMarshal.Core.Boot;
 using LegionMarshal.Core.Fans;
 using LegionMarshal.Core.Logging;
 using LegionMarshal.Core.Services;
+using LegionMarshal.Core.Tuning;
 
 namespace LegionMarshal.App.Forms
 {
@@ -28,6 +29,16 @@ namespace LegionMarshal.App.Forms
         private int _dragIndex = -1;
         private int _dragStartLevel;
         private int[] _dragStartCurve = FanCurve.Default;
+        private readonly System.Windows.Forms.Timer _gpuDebounce = new() { Interval = 800 };
+        private readonly System.Windows.Forms.Timer _uvDebounce = new() { Interval = 800 };
+        private readonly System.Windows.Forms.Timer _uvTick = new() { Interval = 1000 };
+        private GpuTuningRanges? _gpuRanges;
+        private UndervoltStatus _uvStatus = new(UndervoltAvailability.NotIntel, "");
+        private UndervoltProfile? _uvProfile;
+        private (Label value, Slider slider)? _gpuCore, _gpuMemory, _gpuLimit, _uvCore, _uvCache;
+        private string _gpuResult = "";
+        private string _uvResult = "";
+        private int _tab;
 
         public bool PreviewMode { get; set; }
 
@@ -51,6 +62,7 @@ namespace LegionMarshal.App.Forms
             buttonReset.Click += async (_, _) => await ResetProfileAsync();
             buttonResetAll.Click += async (_, _) => await ResetAllAsync();
             buttonProbes.Click += (_, _) => ShowProbeMenu();
+            InitTuningEvents();
             _applyDebounce.Tick += async (_, _) =>
             {
                 _applyDebounce.Stop();
@@ -59,14 +71,18 @@ namespace LegionMarshal.App.Forms
 
             toolTip.SetToolTip(checkApplyFans, "Write this curve whenever this mode is active.");
             toolTip.SetToolTip(checkApplyPower, "Write these limits whenever this mode is active.");
-            toolTip.SetToolTip(buttonReset, "This mode: default fan curve (firmware), firmware limits, nothing applied.");
+            toolTip.SetToolTip(buttonReset, "This mode: default fan curve (firmware), firmware limits, stock GPU clocks and voltages, nothing applied.");
 
             InitTheme(true);
 
             Shown += (_, _) => PositionNextToMain();
             VisibleChanged += async (_, _) =>
             {
-                if (!Visible) return;
+                if (!Visible)
+                {
+                    _uvTick.Stop();
+                    return;
+                }
                 PositionNextToMain();
                 if (!PreviewMode) await LoadAsync(CoreHost.PowerModes.Current ?? PerformanceMode.Balanced);
             };
@@ -99,6 +115,9 @@ namespace LegionMarshal.App.Forms
             _fans = await CoreHost.Fans.GetFansAsync();
             var profile = await CoreHost.Fans.LoadProfileAsync(mode);
             ShowProfile(profile, _main.AvailableModes.Count > 0 ? _main.AvailableModes : [mode]);
+            _uvStatus = CoreHost.Undervolt.GetStatus();
+            _gpuRanges = await CoreHost.GpuTuning.GetRangesAsync();
+            ShowTuning(GpuTuning.Load(mode), UndervoltProfiles.Load(mode));
         }
 
         private void ShowProfile(FanProfile profile, IReadOnlyList<PerformanceMode> modes)
@@ -262,24 +281,37 @@ namespace LegionMarshal.App.Forms
         {
             if (PreviewMode) return;
             FanProfiles.Reset(_editing);
-            Logger.WriteLine($"Fans + Power: {_editing} reset to firmware defaults");
+            ResetTuning(_editing);
+            Logger.WriteLine($"Fans + Power: {_editing} reset to firmware defaults (curve, limits, GPU clocks, undervolt)");
             var wasActive = CoreHost.PowerModes.Current == _editing;
             await LoadAsync(_editing);
-            if (wasActive) await ApplyNowAsync();
+            if (wasActive)
+            {
+                await ApplyNowAsync();
+                await ApplyTuningIfActiveAsync();
+            }
         }
 
         private async Task ResetAllAsync()
         {
             if (PreviewMode) return;
             var answer = _main.WithoutAutoHide(() => MessageBox.Show(this,
-                "Reset fan curves and power limits of every mode to the firmware defaults?", AppInfo.Name,
+                "Reset fan curves, power limits, GPU clocks and undervolt of every mode to the defaults?", AppInfo.Name,
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Question));
             if (answer != DialogResult.OK) return;
 
-            foreach (var mode in Enum.GetValues<PerformanceMode>()) FanProfiles.Reset(mode);
-            Logger.WriteLine("Fans + Power: all profiles reset to firmware defaults");
+            foreach (var mode in Enum.GetValues<PerformanceMode>())
+            {
+                FanProfiles.Reset(mode);
+                ResetTuning(mode);
+            }
+            Logger.WriteLine("Fans + Power: all profiles reset to firmware defaults (curves, limits, GPU clocks, undervolt)");
             await LoadAsync(_editing);
-            if (CoreHost.PowerModes.Current is not null) await ApplyNowAsync();
+            if (CoreHost.PowerModes.Current is not null)
+            {
+                await ApplyNowAsync();
+                await ApplyTuningIfActiveAsync();
+            }
         }
 
         // ------------------------------------------------------------------------------------------ probes
@@ -290,6 +322,8 @@ namespace LegionMarshal.App.Forms
             Add(ProbeKind.NativeOverride, "A: does the firmware keep our fan table in its own modes?");
             Add(ProbeKind.FanZero, "Fan level 0: stop, clamp or reject? (in Custom)");
             Add(ProbeKind.Fsid, "Separate CPU / GPU fan tables (FSID 1 and 2)?");
+            menu.Items.Add(new ToolStripSeparator());
+            AddTuningProbes(menu);
             menu.BackColor = BackColor;
             menu.ForeColor = ForeColor;
             menu.Show(buttonProbes, new Point(0, buttonProbes.Height));
@@ -466,6 +500,7 @@ namespace LegionMarshal.App.Forms
             ShowProfile(new FanProfile(PerformanceMode.Turbo, [0, 1, 2, 3, 4, 6, 7, 8, 10, 10], true, false, limits, false),
                 [PerformanceMode.Silent, PerformanceMode.Balanced, PerformanceMode.Turbo, PerformanceMode.Extreme, PerformanceMode.Custom]);
             labelFansResult.Text = "Applied to Turbo at 12:00:00";
+            ApplyTuningPreview();
         }
     }
 }

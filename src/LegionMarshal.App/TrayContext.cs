@@ -132,6 +132,11 @@ internal sealed class TrayContext : ApplicationContext
             await _form.InitializeStateAsync();
             if (snap.Has(Capability.PowerMode)) await CoreHost.PowerModes.ApplyAutoSwitchOnStartupAsync();
             if (snap.Has(Capability.RefreshRate)) await CoreHost.Screen.ApplyAutoAsync(CoreHost.PowerSource.OnAc, "startup");
+
+            // Phase 3: crash-flag check first (resets a crashed undervolt to stock), then the current mode's undervolt and
+            // GPU clocks, only if the user ticked their Apply box earlier.
+            var undervoltMessage = await CoreHost.Undervolt.StartupAsync();
+            await CoreHost.GpuTuning.StartupAsync();
             BuildMenu();
 
             var startup = CoreHost.Startup;
@@ -139,6 +144,12 @@ internal sealed class TrayContext : ApplicationContext
             _form.SetStartupChecked(startup.IsScheduled());
 
             if (!_autostart) _form.ShowDocked();
+
+            if (undervoltMessage is not null)
+            {
+                _tray.ShowBalloonTip(10000, AppInfo.Name, "Undervolt reset to stock after a crash", ToolTipIcon.Warning);
+                _form.WithoutAutoHide(() => MessageBox.Show(undervoltMessage, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning));
+            }
 
             if (!snap.IsLenovoGamingDevice)
             {
@@ -236,6 +247,7 @@ internal sealed class TrayContext : ApplicationContext
     private void Quit()
     {
         Logger.WriteLine("Quit requested");
+        if (CoreHost.IsInitialized) CoreHost.Undervolt.Shutdown();
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         _tray.Visible = false;
         _tray.Dispose();

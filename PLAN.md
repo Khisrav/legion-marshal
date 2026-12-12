@@ -162,12 +162,36 @@ sleep handling), UI `Forms/FansForm(.Designer).cs`.
 
 ### Phase 3 — Undervolting / GPU tuning (est. 6–10 h, 2–3 test rounds)
 
+Status: **built 2026-12-12, awaiting your test round** (TESTING.md, Phase 3, T3.1–T3.13). Release build: 0 warnings from
+our projects (2 upstream LLT). Unit tests: 128/128 pass (26 new: OC mailbox encoding incl. intel-undervolt's known
+-100 mV value and every 0..-150 mV round trip, mailbox client and lock-probe verdicts on a fake MSR, crash-flag state
+machine and file, per-mode undervolt / GPU plans in config, DeltaRange capping, clock-limit normalisation). Claude
+verified non-elevated only: build, tests, `--diag` (Undervolt section: Intel detected, "NotProbed", PawnIO open denied
+without admin as expected; dGPU was off, so no NVAPI call), offscreen render of the three Fans + Power tabs. No MSR or
+NVAPI write was made by Claude.
+
+Code: `src/LegionMarshal.Core/Tuning/` (`IntelOcMailbox` encoding + `OcMailboxClient`, `PawnIoMsr` (PawnIO driver +
+bundled signed IntelMSR module), `Undervolt` (values, per-mode profiles, `UndervoltSafety`, `CrashFlagStore`),
+`UndervoltService`, `GpuTuning` + `GpuTuningService`, `CpuInfo` + `AmdCurveOptimizer` stub), UI
+`Forms/FansForm.Tuning.cs` + designer (CPU / GPU / Advanced navigation), startup / Quit hooks in `TrayContext`.
+
 | Done | Feature | Est. | Notes |
 |:---:|---|---:|---|
-| [ ] | NVIDIA core / memory offset + max clock per profile | 2 h | Own NVAPI adapter, ranges from `DeltaRange` |
-| [ ] | Intel CPU undervolt (core + cache, 0 to −150 mV) with lock probe | 3 h | PawnIO IntelMSR, MSR 0x150 |
-| [ ] | AMD Curve Optimizer (behind capability check) | 2 h | Port of G-Helper RyzenSMU path |
-| [ ] | Undervolt safety: +30 s apply, crash flag, reset to stock, re-apply + verify after resume / mode change | 1.5 h | |
+| [ ] | NVIDIA core / memory offset + max clock per profile | 2 h | Built. `GpuTuningService` over NvAPIWrapper (`SetPerformanceStates20` on P0, read-back `GetPerformanceStates20`); offered range = driver P0 `DeltaRange` ∩ G-Helper caps (core ±250, memory ±500, config `min/max_gpu_core`, `min/max_gpu_memory`), 5 MHz steps. Clock limit via `nvidia-smi -lgc 0,N` / `-rgc` (G-Helper), read-back from the NVAPI boost lock (unverified on this driver). Per mode (`gpu_*_<mode>`, "Apply GPU Clocks"); written on mode change, verified after resume / AC change. dGPU off (Eco, WMI check) = no NVAPI call, the write waits for `dGPU connected`. GPU tab hidden in Eco. Test: T3.1, T3.10–T3.12 |
+| [ ] | Intel CPU undervolt (core + cache, 0 to −150 mV) with lock probe | 3 h | Built. `PawnIoMsr` loads the signed IntelMSR module (bundled, the copy G-Helper ships; allowlist has 0x150 R/W and 0x198 R), calls pinned to CPU 0; `OcMailboxClient` writes the command, polls bit 63, checks the status byte. Per mode (`uv_*_<mode>`, "Apply Undervolt"), 5 mV steps. Lock probe: per-plane read, 0 mV write + read-back, −10 mV core + cache with read-back and VID (0x198) average, previous offsets restored; "locked" hides the Advanced tab; until "unlocked" the sliders are disabled. Test: T3.2–T3.4, T3.7 |
+| [ ] | AMD Curve Optimizer (behind capability check) | 2 h | **Documented stub, not ported**: `AmdCurveOptimizer.IsAvailable = false`; CPU vendor from CPUID. G-Helper's RyzenSMU path (~20 KB of per-family SMU addresses + RyzenSMU module) can't be tested on the Intel target, so it was disproportionate. Advanced stays hidden on AMD; diagnostics say why. |
+| [ ] | Undervolt safety: +30 s apply, crash flag, reset to stock, re-apply + verify after resume / mode change | 1.5 h | Built. A new non-stock value writes `undervolt-trial.txt` (write-through, flushed) before the MSR write; after 30 s it becomes the mode's confirmed value (`uv_ok_<mode>`) and the flag is deleted. Flag at start = crash: 0 mV written, Apply unticked for that mode, sliders = last confirmed, message box. Quit during a trial clears the flag without confirming. Reset to stock: 0 mV + Apply unticked everywhere. Mode change applies the mode's target; resume (+12 s) and AC change (+4 s) read back and re-write on mismatch. Test: T3.4–T3.9 |
+
+**Learned while building Phase 3** (affects later phases):
+
+- LibreHardwareMonitor (bundled with LLT) ships a read-only IntelMSR module (`ioctl_read_msr` only); the module with
+  `ioctl_write_msr` is the newer PawnIO.Modules build G-Helper ships. Its allowlist (upstream `IntelMSR.p`): reads include
+  0x150, 0x198, 0x1A2, 0x610, 0x611; writes only 0x150, 0x1A2, 0x1A4, 0x1AD, 0x601, 0x607, 0x608, 0x610, 0x620, 0x650.
+  That is why 0x194 was not readable (F7). (Allowlist read from upstream `main`; the bundled binary carries no version stamp.)
+- LLT's `GPUOverclockController` listens for display-device arrival and re-applies LLT's own overclock store; we never
+  resolve it, and our redirected LLT store has overclocking disabled, so it can't fight our offsets.
+- NVAPI works without admin (the 12-11 non-elevated diagnostics read the DeltaRange); PawnIO needs admin.
+- In Eco the dGPU is not on the bus at all (WMI finds no `VEN_10DE` controller), so `NvidiaGpu.IsActive()` is false, not null.
 
 ### Phase 4 — Automations (est. 3–4 h, 1–2 test rounds)
 
@@ -195,4 +219,4 @@ sleep handling), UI `Forms/FansForm(.Designer).cs`.
 | [ ] | Fan level 0: rejected / clamped / stops | First run "clamped" is unreliable (16 s, faster fan of the two, PCH sensor not understood yet); you report 0 RPM works up to 65 °C. Probe now watches each fan for 40 s: re-run |
 | [x] | FSID 1/2: per-fan tables | **no effect** for FSID 1 and 2 (2026-12-11 17:41): one table for both fans (F3, D4 linked charts stay) |
 | [ ] | Intel OC mailbox: per-plane read, 0 mV write + read-back, −10 mV VID check | |
-| [ ] | NVAPI `DeltaRange` on RTX 5070 Laptop | |
+| [x] | NVAPI `DeltaRange` on RTX 5070 Laptop | 2026-12-11 17:30 diagnostics (driver 616.56, non-elevated): **P0 Graphics −1000..+1000 MHz, P0 Memory −1000..+3000 MHz**, editable; P0 Video and all other P-states 0..0, not editable. The GPU tab offers core −250..+250, memory −500..+500 (G-Helper caps). Re-check with Probes... → NVIDIA ranges (T3.10) |

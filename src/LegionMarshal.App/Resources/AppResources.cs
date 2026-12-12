@@ -47,4 +47,5 @@ internal static class AppResources
     public static Bitmap Fan => Image("fan-32");
     public static Bitmap Cpu => Image("cpu-32");
     public static Bitmap Temperature => Image("temp-32");
+    public static Bitmap Voltage => Image("voltage-32");
 }

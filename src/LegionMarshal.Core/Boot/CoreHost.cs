@@ -37,6 +37,8 @@ public static class CoreHost
     public static TogglesService Toggles => Resolve<TogglesService>();
     public static Fans.FanControlService Fans => Resolve<Fans.FanControlService>();
     public static Fans.FanProbeService Probes => Resolve<Fans.FanProbeService>();
+    public static Tuning.UndervoltService Undervolt => Resolve<Tuning.UndervoltService>();
+    public static Tuning.GpuTuningService GpuTuning => Resolve<Tuning.GpuTuningService>();
 
     /// <summary>
     /// Must be called on the UI thread, after a WindowsFormsSynchronizationContext exists:
@@ -97,6 +99,11 @@ public static class CoreHost
             // Phase 2.
             builder.RegisterType<Fans.FanControlService>().AsSelf().SingleInstance();
             builder.RegisterType<Fans.FanProbeService>().AsSelf().SingleInstance();
+
+            // Phase 3. Both subscribe to mode changes, resume and AC changes when first resolved; they write nothing
+            // before StartupAsync and nothing at all until the user ticks an Apply box.
+            builder.RegisterType<Tuning.UndervoltService>().AsSelf().SingleInstance();
+            builder.RegisterType<Tuning.GpuTuningService>().AsSelf().SingleInstance();
         }
     }
 }

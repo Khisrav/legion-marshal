@@ -416,3 +416,134 @@ Fans + Power → Probes... → Fan level 0 (in Custom, idle). **Expected:** abou
 Click Diagnostics and paste the report back. The Sensors section now lists `Feature value CpuCurrentTemperature`,
 `PchCurrentTemperature` and `GpuCurrentTemperature` next to `WMI sensor 1/3/4/5 temperature`: that confirms which
 fan-table sensor is the PCH.
+
+## Phase 3: undervolt and GPU tuning
+
+Phase 3 adds two tabs to Fans + Power: **GPU** (NVIDIA clock offsets, clock limit) and **Advanced** (Intel undervolt).
+Both are per mode, like the fan curve, and write only after you tick their Apply box. Log lines to look for:
+`HW WRITE target=uv.core wrote=-20 mV read=-20 match`, `UNDERVOLT TRIAL ...`, `... confirmed (persistent)`,
+`HW WRITE target=gpu.offsets wrote=core 100 MHz, memory 200 MHz read=core 100 MHz, memory 200 MHz match`,
+`nvidia-smi -lgc 0,1500: exit 0`, `PROBE UndervoltLock: ...`, `PROBE NvapiRange: ...`.
+
+Undervolting can crash the laptop if a value is too low. Every new value goes through a **30-second trial**: a crash
+flag file (`%AppData%\LegionMarshal\undervolt-trial.txt`) is written before the MSR write and deleted after 30 s
+without a crash. If the app starts and finds the flag, it resets to stock, unticks Apply for that mode and tells you.
+Stay at -10 to -30 mV for this test round; nothing here needs a big undervolt.
+
+### Before you start
+
+1. Quit Legion Marshal (tray → Quit) and LLT, then `dotnet build -c Release`, then start
+   `src\LegionMarshal.App\bin\Release\net9.0-windows10.0.26100.0\win-x64\LegionMarshal.exe`.
+2. Charger connected, GPU mode **Standard** or **Optimized** (not Eco) unless a step says otherwise.
+3. Optional: HWiNFO (sensors only) to watch core VID / GPU clock.
+4. Keep the log open: `Get-Content "$env:APPDATA\LegionMarshal\log.txt" -Wait -Tail 20`
+
+### T3.1 Start changes nothing, tabs appear
+
+Start the app and open **Fans + Power**.
+
+**Expected:** no `uv.` or `gpu.` `HW WRITE` lines. The left column has three buttons at the top: **CPU** (the power
+limits, as before), **GPU** and **Advanced**. GPU shows "RTX 5070 Laptop GPU" with Core Clock Offset (-250…+250 MHz),
+Memory Clock Offset (-500…+500 MHz) and Core Clock Limit ("Default"), all at 0 / Default. Advanced shows
+"Undervolting (Ultra 7 255HX)", a red warning, two sliders (CPU Core, CPU Cache) that are **greyed out**, a greyed
+"Apply Undervolt", the line "Run the lock probe once before the first undervolt..." and the buttons Reset to stock /
+Run lock probe.
+
+### T3.2 Diagnostics before the probe
+
+Click **Diagnostics**. **Expected:** a section "Undervolt (Intel OC mailbox via PawnIO, read-only)" with
+`PawnIO IntelMSR: Ok: IntelMSR module loaded (5292 bytes)` and lines for `MSR 0x150` and `MSR 0x198 VID`.
+If it says `ModuleRejected` or `AccessDenied`, stop here and paste the section. There is also "GPU tuning profiles".
+
+### T3.3 Lock probe (answers the open question in PLAN.md)
+
+Let the laptop idle. Advanced → **Run lock probe** (or Probes... → "Intel undervolt lock"). About 5 s.
+
+**Expected:** a result box with `unlocked`, `locked` or `inconclusive` and details: a read of each voltage plane, the
+0 mV write + read-back, the -10 mV write + read-back, and VID at 0 and -10 mV. The log ends with
+`PROBE UndervoltLock: restored core 0 mV, cache 0 mV`.
+- `unlocked`: the sliders and Apply Undervolt become active.
+- `locked`: the **Advanced button disappears** (many recent Intel laptops lock undervolting in the BIOS). That's a valid
+  result; skip T3.4–T3.9.
+- **Please paste the whole result box** (or the `PROBE UndervoltLock` log line) either way.
+
+### T3.4 First undervolt (only if unlocked)
+
+1. Main window: select **Balanced**. Fans + Power → Advanced.
+2. Move CPU Core and CPU Cache to **-20 mV**, tick **Apply Undervolt**.
+
+**Expected:** within a second: `UNDERVOLT TRIAL core -20 mV, cache -20 mV in Balanced: crash flag written`, then
+`HW WRITE target=uv.core wrote=-20 mV read=-20 match` and the same for `uv.cache`. The status under the box counts
+down ("becomes persistent in 29 s"). After 30 s: log `... ran 30 s without a crash: confirmed (persistent)`, status
+"Confirmed for Balanced (ran 30 s without a crash): core -20 mV, cache -20 mV". The file `undervolt-trial.txt` exists
+only during the countdown. Optional: HWiNFO's core VID at the same clock is about 20 mV lower than before.
+
+### T3.5 Crash recovery (simulated, no real crash)
+
+1. Still in Balanced, move both sliders to **-25 mV**. A new countdown starts.
+2. Within 30 s, kill the app from an **admin** PowerShell: `Stop-Process -Name LegionMarshal -Force`
+3. Start the app again.
+
+**Expected:** a warning box "The last session ended within 30 seconds of applying an undervolt (core -25 mV, cache
+-25 mV, Balanced)…", a tray balloon, and in the log `UNDERVOLT CRASH RECOVERY ...` followed by
+`HW WRITE target=uv.core wrote=0 mV read=0 match` (and cache). Advanced (Balanced): Apply Undervolt unticked, sliders
+at **-20 mV** (the last confirmed value).
+
+### T3.6 Quit during the trial is not a crash
+
+Tick Apply again (Balanced, -20 mV is confirmed, so no trial). Move to -25 mV and **Quit** (tray → Quit) within 30 s.
+**Expected:** log `Undervolt trial ... interrupted by Quit: not confirmed, crash flag cleared`. Start again: no warning
+box; the app writes -25 mV again at start as a new trial (`UNDERVOLT TRIAL` at startup) and confirms it after 30 s.
+
+### T3.7 Per mode
+
+1. Turbo: Advanced → -30 / -30, Apply ticked. Silent: Apply unticked.
+2. Switch Turbo → Silent → Turbo (main window, then once with Fn+Q).
+
+**Expected:** each switch logs `Undervolt <mode> (mode change): ...`: Silent writes `0 mV` on both planes, Turbo
+writes -30 (trial the first time, confirmed afterwards, so no second trial).
+
+### T3.8 Sleep and AC
+
+1. With Turbo -30 active, sleep the laptop, wake it after a minute.
+   **Expected:** about 12 s after waking: `Undervolt verified after resume: core -30 mV, cache -30 mV`, or
+   `Undervolt lost after resume ... Writing again` followed by `HW WRITE ... match` (tell me which one).
+2. Unplug the charger, plug it back. **Expected:** `Undervolt verified after power source change` each time.
+
+### T3.9 Reset to stock
+
+Advanced → **Reset to stock**. **Expected:** `HW WRITE target=uv.core wrote=0 mV read=0 match` (and cache), status
+"Stock voltages written...", Apply Undervolt unticked (check Turbo and Balanced in the combo).
+
+### T3.10 NVIDIA ranges probe and GPU clocks
+
+1. Probes... → **NVIDIA clock offset ranges (read-only)**. **Expected:** `core -1000..1000 MHz, memory -1000..3000 MHz`
+   (the values your 12-11 diagnostics showed). Paste it if different.
+2. Turbo → GPU tab: Core +100, Memory +200, tick **Apply GPU Clocks**.
+   **Expected:** `GPU clocks Turbo (GPU tab): core +100 MHz, memory +200 MHz, max clock default` and
+   `HW WRITE target=gpu.offsets wrote=core 100 MHz, memory 200 MHz read=core 100 MHz, memory 200 MHz match`.
+   Under a game / benchmark the GPU clock runs about 100 MHz higher at the same voltage (HWiNFO).
+3. Core Clock Limit → 1500 MHz. **Expected:** `nvidia-smi -lgc 0,1500: exit 0 ...` and a `gpu.max_clock` line. Its
+   read-back uses G-Helper's reading of the NVAPI boost lock and may say MISMATCH: please paste that line. Under load
+   the GPU clock stays at or below 1500 MHz.
+4. Drag the limit to the far right ("Default"). **Expected:** `nvidia-smi -rgc: exit 0`.
+5. Switch to Silent (GPU Apply unticked there). **Expected:** offsets written back to 0 (`wrote=core 0 MHz, memory 0 MHz`).
+
+### T3.11 Eco never touches the dGPU
+
+1. Switch back to Turbo (its offsets are written again), then switch the GPU mode to **Eco**.
+2. Open Fans + Power. **Expected:** no GPU button. Switch performance mode to Silent, then back to Turbo: log
+   `GPU clocks for Silent (mode change) deferred: dGPU is off (Eco or disconnected)` once; no NVAPI lines.
+3. Switch the GPU mode back to Standard / Optimized. **Expected:** `dGPU connected`, then a few seconds later either
+   `GPU offsets verified after dGPU connected` or `GPU offsets lost after dGPU connected ... Writing again` followed by
+   `HW WRITE target=gpu.offsets ... match` (tell me which).
+
+### T3.12 Factory Defaults and Reset all
+
+Factory Defaults (in Turbo) also resets Turbo's GPU clocks and undervolt (sliders 0, both Apply boxes unticked, stock
+written). Reset all profiles does the same for every mode.
+
+### T3.13 Diagnostics
+
+Click Diagnostics and paste the report back. New sections: "Undervolt (Intel OC mailbox via PawnIO, read-only)" (CPU,
+lock probe result and details, per-mode values, crash flag, MSR 0x150 / 0x198) and "GPU tuning profiles".

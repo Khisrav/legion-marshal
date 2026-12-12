@@ -170,6 +170,17 @@ internal static class Program
                 Path.GetFileNameWithoutExtension(path) + "-fans" + Path.GetExtension(path));
             Save(fans, fansPath);
             result += $", Fans window ({fans.Width}x{fans.Height}) to {fansPath}";
+
+            // Phase 3 tabs of the same window.
+            foreach (var (tab, suffix) in new[] { (1, "-fans-gpu"), (2, "-fans-uv") })
+            {
+                fans.ShowTab(tab);
+                await Task.Delay(300);
+                var tabPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,
+                    Path.GetFileNameWithoutExtension(path) + suffix + Path.GetExtension(path));
+                Save(fans, tabPath);
+                result += $", {suffix.TrimStart('-')} tab to {tabPath}";
+            }
         }
 
         return result;

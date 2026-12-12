@@ -12,6 +12,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Signed PawnIO.Modules IntelMSR module (LGPL-2.1-or-later, namazso), the copy G-Helper ships. Phase 3 undervolt. -->
+    <EmbeddedResource Include="Resources\PawnIO\IntelMSR.bin" LogicalName="PawnIO.IntelMSR.bin" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="LegionMarshal.Core.Tests" />
   </ItemGroup>
 
