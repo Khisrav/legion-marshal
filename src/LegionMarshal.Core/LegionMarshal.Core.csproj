@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>LegionMarshal.Core</RootNamespace>
+    <AssemblyName>LegionMarshal.Core</AssemblyName>
+    <!-- LLT's library uses WinForms types (message window, dispatcher). -->
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\external\LenovoLegionToolkit\LenovoLegionToolkit.Lib\LenovoLegionToolkit.Lib.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LegionMarshal.Core.Tests" />
+  </ItemGroup>
+
+</Project>
