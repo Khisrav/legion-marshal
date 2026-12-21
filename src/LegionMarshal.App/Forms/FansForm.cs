@@ -26,6 +26,8 @@ namespace LegionMarshal.App.Forms
         private PerformanceMode _editing = PerformanceMode.Balanced;
         private int[] _curve = FanCurve.Default;
         private bool _loading;
+        /// <summary>Leading steps shown as one "idle" point (at least 1); see <see cref="FanCurve.IdleSteps"/>.</summary>
+        private int _idleSteps = 1;
         private int _dragIndex = -1;
         private int _dragStartLevel;
         private int[] _dragStartCurve = FanCurve.Default;
@@ -126,7 +128,8 @@ namespace LegionMarshal.App.Forms
             try
             {
                 _editing = profile.Mode;
-                _curve = FanCurve.Normalize(profile.Curve);
+                _idleSteps = Math.Max(1, FanCurve.IdleSteps(_fans));
+                _curve = FanCurve.FlattenIdle(profile.Curve, _idleSteps);
 
                 comboModes.Items.Clear();
                 foreach (var m in modes) comboModes.Items.Add(ModeMapping.DisplayName(m));
@@ -226,8 +229,10 @@ namespace LegionMarshal.App.Forms
             labelNative.Text = checkNative.Checked
                 ? (proven
                     ? "Curve and limits are written on top of the firmware mode (probe A: kept)."
-                    : $"Curve and limits are written on top of the firmware mode. Probe A {(probe is null ? "hasn't run yet" : $"said \"{probe}\"")}, so the firmware may ignore them.")
-                : "Runs as Custom underneath with this mode's firmware limits; the LED shows Custom. GPU cTGP stays at the Custom value.";
+                    : probe is null
+                        ? "Curve and limits are written on top of the firmware mode, which may ignore the curve (probe A hasn't run yet)."
+                        : "The firmware runs its own fan curve and may stop the fans when cool. Your fan curve has no effect.")
+                : "Runs as Custom underneath, so the LED shows Custom." + " GPU cTGP stays at the Custom value.";
         }
 
         private void ShowGuard()
@@ -374,7 +379,7 @@ namespace LegionMarshal.App.Forms
         {
             var area = chart.ChartAreas[0];
             area.AxisX.Minimum = 0.5;
-            area.AxisX.Maximum = FanCurve.Points + 0.5;
+            area.AxisX.Maximum = PointCount + 0.5;
             area.AxisX.Interval = 1;
             area.AxisY.Minimum = 0;
             area.AxisY.Maximum = FanCurve.MaxLevel;
@@ -384,21 +389,15 @@ namespace LegionMarshal.App.Forms
             area.AxisX.LabelStyle.Font = axisFont;
             area.AxisY.LabelStyle.Font = axisFont;
 
-            // One line per sensor that drives this fan (CPU fan: CPU thresholds, then the PCH's 37/41/44/47 on the
-            // first four steps). The fan runs at the highest step any of its sensors has reached.
             area.AxisX.CustomLabels.Clear();
-            for (var i = 1; i <= FanCurve.Points; i++)
-            {
-                var lines = fan?.Sensors.Select(s => s.Temps.ElementAtOrDefault(i - 1) is { } t ? $"{t}°" : "–").ToList() ?? ["·"];
-                area.AxisX.CustomLabels.Add(i - 0.5, i + 0.5, string.Join("\n", lines));
-            }
+            for (var p = 0; p < PointCount; p++)
+                area.AxisX.CustomLabels.Add(p + 0.5, p + 1.5, PointLabel(fan, p));
 
             area.AxisY.CustomLabels.Clear();
             for (var level = 0; level <= FanCurve.MaxLevel; level += 2)
                 area.AxisY.CustomLabels.Add(level - 1, level + 1, fan is null ? $"L{level}" : $"{fan.RpmFor(level)}");
 
-            chart.Titles[0].Text = fan is null ? "Fan"
-                : $"{fan.Name} fan, RPM / step temperature: " + string.Join(" (top), ", fan.Sensors.Select(s => s.Name)) + (fan.Sensors.Count > 1 ? " (bottom)" : "");
+            chart.Titles[0].Text = fan is null ? "Fan" : $"{fan.Name} fan, RPM / {fan.Primary.Name} temperature";
             chart.Titles[0].Font = new Font("Segoe UI", 8.5F);
 
             var series = chart.Series[0];
@@ -410,14 +409,34 @@ namespace LegionMarshal.App.Forms
             chart.Tag = fan;
         }
 
+        /// <summary>Points on the chart: the idle steps count as one.</summary>
+        private int PointCount => FanCurve.Points - _idleSteps + 1;
+
+        /// <summary>The table step (0-based) behind a chart point; point 0 stands for all idle steps.</summary>
+        private int StepOf(int point) => point == 0 ? 0 : point + _idleSteps - 1;
+
+        /// <summary>
+        /// "&lt;65°" for the idle point, then the temperature of each step. A step this sensor skips, because the next one
+        /// has the same temperature (GPU step 5), shows "–".
+        /// </summary>
+        private string PointLabel(FanInfo? fan, int point)
+        {
+            if (fan is null) return "·";
+            var step = StepOf(point);
+            var temp = fan.Temps[step];
+            if (temp is null) return "–";
+            if (point == 0 && _idleSteps > 1) return $"<{temp}°";
+            return step + 1 < FanCurve.Points && fan.Temps[step + 1] == temp ? "–" : $"{temp}°";
+        }
+
         private void ShowCurve()
         {
             foreach (var chart in new[] { chartCPU, chartGPU })
             {
                 var series = chart.Series[0];
                 series.Points.Clear();
-                for (var i = 0; i < FanCurve.Points; i++)
-                    series.Points.AddXY(i + 1, _curve[i]);
+                for (var p = 0; p < PointCount; p++)
+                    series.Points.AddXY(p + 1, _curve[StepOf(p)]);
             }
         }
 
@@ -425,7 +444,7 @@ namespace LegionMarshal.App.Forms
         {
             if (sender is not Chart chart || e.Button != MouseButtons.Left || PreviewMode) return;
             if (!TryAxisValues(chart, e, out var x, out var y)) return;
-            _dragIndex = Math.Clamp((int)Math.Round(x) - 1, 0, FanCurve.Points - 1);
+            _dragIndex = StepOf(Math.Clamp((int)Math.Round(x) - 1, 0, PointCount - 1));
             _dragStartLevel = (int)Math.Round(y);
             _dragStartCurve = _curve.ToArray();
             Chart_MouseMove(sender, e);
@@ -439,17 +458,19 @@ namespace LegionMarshal.App.Forms
             if (_dragIndex >= 0 && e.Button.HasFlag(MouseButtons.Left))
             {
                 var level = Math.Clamp((int)Math.Round(y), 0, FanCurve.MaxLevel);
-                _curve = ModifierKeys.HasFlag(Keys.Shift)
+                var curve = ModifierKeys.HasFlag(Keys.Shift)
                     ? FanCurve.Shift(_dragStartCurve, level - _dragStartLevel)
                     : FanCurve.SetPoint(_dragStartCurve, _dragIndex, level);
+                _curve = FanCurve.FlattenIdle(curve, _idleSteps);
                 ShowCurve();
             }
 
-            var index = _dragIndex >= 0 ? _dragIndex : Math.Clamp((int)Math.Round(x) - 1, 0, FanCurve.Points - 1);
-            var lvl = _curve[index];
-            var trigger = fan?.StepTrigger(index);
-            labelTip.Text = $"Step {index + 1}{(string.IsNullOrEmpty(trigger) ? "" : $" ({trigger})")}: level {lvl}" +
-                            (fan is null ? "" : $", {fan.RpmFor(lvl)} RPM");
+            var point = Math.Clamp((int)Math.Round(x) - 1, 0, PointCount - 1);
+            if (_dragIndex >= 0) point = Math.Max(0, _dragIndex - _idleSteps + 1);
+            var lvl = _curve[StepOf(point)];
+            var label = PointLabel(fan, point);
+            labelTip.Text = fan is null ? $"Level {lvl}"
+                : (label == "–" ? $"Not used by the {fan.Name} fan" : $"{fan.Primary.Name} {label}") + $": {fan.RpmFor(lvl)} RPM";
             var pos = panelFans.PointToClient(chart.PointToScreen(e.Location));
             labelTip.Location = new Point(Math.Min(panelFans.Width - labelTip.Width - 10, pos.X + 12), Math.Max(0, pos.Y - labelTip.Height - 6));
             labelTip.Visible = true;

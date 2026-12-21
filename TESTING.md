@@ -383,6 +383,9 @@ Changes after your report:
 
 ### T2.10 Fans off until 65 °C
 
+**Superseded 2026-12-22:** steps 1-4 are now one idle point. Set it to 0, idle until the fans have stopped and started
+again by themselves, then look for the `FANS STARTED` line in the log: it shows the CPU, GPU and PCH temperatures.
+
 1. Custom (or a virtual profile): drag the **4th** point to 0 (the first three follow) and keep the 5th point at 3 or more,
    e.g. `[0,0,0,0,3,6,7,8,9,10]`, Apply ticked. (The CPU thresholds for steps 1-5 are all 65 °C, so step 5 is where the CPU starts the fan; steps 1-4 are where the PCH could.)
 2. Idle for a few minutes, watching the header (CPU, GPU, PCH, fan RPM).
@@ -435,8 +438,8 @@ Stay at -10 to -30 mV for this test round; nothing here needs a big undervolt.
 Start the app and open **Fans + Power**.
 
 **Expected:** no `uv.` or `gpu.` `HW WRITE` lines. The left column has three buttons at the top: **CPU** (the power
-limits, as before), **GPU** and **Advanced**. GPU shows "RTX 5070 Laptop GPU" with Core Clock Offset (-250…+250 MHz),
-Memory Clock Offset (-500…+500 MHz) and Core Clock Limit ("Default"), all at 0 / Default. Advanced shows
+limits, as before), **GPU** and **Advanced**. GPU shows "RTX 5070 Laptop GPU" with Core Clock Offset (-500…+500 MHz),
+Memory Clock Offset (-1000…+1000 MHz) and Core Clock Limit ("Default"), all at 0 / Default. Advanced shows
 "Undervolting (Ultra 7 255HX)", a red warning, two sliders (CPU Core, CPU Cache) that are **greyed out**, a greyed
 "Apply Undervolt", the line "Run the lock probe once before the first undervolt..." and the buttons Reset to stock /
 Run lock probe.

@@ -152,6 +152,45 @@ public sealed class FansPowerTests
     }
 
     [Fact]
+    public void Idle_steps_are_merged_so_the_chipset_cannot_change_the_fan_speed()
+    {
+        var fans = SampleData.Legion16Iax10Fans;
+        var idle = FanCurve.IdleSteps(fans);
+        Assert.Equal(4, idle); // CPU 65 °C x5, GPU 53 °C x6: steps 1-4 only differ for the PCH
+
+        var curve = FanCurve.FlattenIdle([0, 0, 3, 4, 5, 6, 7, 8, 9, 10], idle);
+        Assert.Equal([0, 0, 0, 0, 5, 6, 7, 8, 9, 10], curve);
+        Assert.True(FanCurve.IsValid(curve));
+
+        // Every step the PCH can reach has the same level, whatever its temperature.
+        var pch = fans[0].Sensors.Single(s => s.Name == "PCH");
+        Assert.Single(curve.Where((_, i) => pch.Temps[i] is not null).Distinct());
+    }
+
+    [Fact]
+    public void Fan_starts_and_stops_are_described_with_the_temperatures()
+    {
+        var off = new SensorReading(43, null, 0, 0, null, new BatteryStatus(67, -15, false), 36);
+        var on = off with { CpuFanRpm = 1700, GpuFanRpm = 1700, PchTempC = 37 };
+        Assert.Equal("FANS STARTED: CPU fan 0 -> 1700 RPM, GPU fan 0 -> 1700 RPM; CPU 43 -> 43 C, GPU - -> - C, PCH 36 -> 37 C",
+            FanControlService.DescribeFanChange(off, on));
+        Assert.StartsWith("FANS STOPPED", FanControlService.DescribeFanChange(on, off));
+        Assert.Null(FanControlService.DescribeFanChange(null, on));
+        Assert.Null(FanControlService.DescribeFanChange(on, on with { CpuFanRpm = 1900 }));
+        Assert.Null(FanControlService.DescribeFanChange(off, on with { CpuFanRpm = null, GpuFanRpm = null })); // failed read
+    }
+
+    [Fact]
+    public void Distinct_first_thresholds_leave_the_curve_alone()
+    {
+        var rpm = Enumerable.Repeat((ushort)2000, 10).ToArray();
+        var fans = FanControlService.BuildFans([(255, 1, 4, rpm, [40, 45, 50, 55, 60, 65, 70, 75, 80, 90])]);
+        Assert.Equal(0, FanCurve.IdleSteps(fans));
+        Assert.Equal(0, FanCurve.IdleSteps([]));
+        Assert.Equal(FanCurve.Default, FanCurve.FlattenIdle(FanCurve.Default, 0));
+    }
+
+    [Fact]
     public void Guard_watches_the_chipset_too()
     {
         var g = new SafetyGuardPolicy(95, 85, pchHot: 80);

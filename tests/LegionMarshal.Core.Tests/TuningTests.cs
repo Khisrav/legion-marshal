@@ -361,9 +361,9 @@ public sealed class TuningProfileTests : IDisposable
     [Fact]
     public void Gpu_caps_follow_config_overrides()
     {
-        Assert.Equal(new ClockRange(-250, 250), GpuTuning.CoreCap);
+        Assert.Equal(new ClockRange(-500, 500), GpuTuning.CoreCap);
         AppConfig.Set("max_gpu_core", 400);
-        Assert.Equal(new ClockRange(-250, 400), GpuTuning.CoreCap);
+        Assert.Equal(new ClockRange(-500, 400), GpuTuning.CoreCap);
         var ranges = new GpuTuningRanges("RTX", new ClockRange(-250, 400), new ClockRange(-500, 500), new ClockRange(-1000, 1000), new ClockRange(-1000, 3000), true);
         Assert.Equal(new GpuClocks(400, -500, 0), GpuTuning.Normalize(new GpuClocks(999, -999, 3000), ranges));
     }

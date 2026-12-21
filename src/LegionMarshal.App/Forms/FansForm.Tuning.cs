@@ -392,7 +392,7 @@ namespace LegionMarshal.App.Forms
 
         private void ApplyTuningPreview()
         {
-            _gpuRanges = new GpuTuningRanges("NVIDIA GeForce RTX 5070 Laptop GPU", new ClockRange(-250, 250), new ClockRange(-500, 500),
+            _gpuRanges = new GpuTuningRanges("NVIDIA GeForce RTX 5070 Laptop GPU", new ClockRange(-500, 500), new ClockRange(-1000, 1000),
                 new ClockRange(-1000, 1000), new ClockRange(-1000, 3000), MaxClockSupported: true);
             _uvStatus = new UndervoltStatus(UndervoltAvailability.Unlocked, "Lock probe: unlocked.");
             ShowTuning(new GpuProfile(PerformanceMode.Turbo, new GpuClocks(100, 300, 0), true),

@@ -64,6 +64,9 @@ public sealed class FanControlService
     private SafetyGuardPolicy _guard = NewGuard();
     private System.Threading.Timer? _guardTimer;
     private int _guardBusy;
+    private SensorReading? _lastReading;
+    private string _lastTableWrite = "none";
+    private int _reassertSeq;
 
     /// <summary>Raised when the guard engages (true) or releases (false). Thread-pool thread.</summary>
     public event EventHandler<bool>? GuardChanged;
@@ -137,13 +140,18 @@ public sealed class FanControlService
         return result;
     }
 
-    public async Task<FanProfile> LoadProfileAsync(PerformanceMode mode) =>
-        FanProfiles.Load(mode, await GetRangesAsync().ConfigureAwait(false), ProbeNativeOk);
+    /// <summary>The stored profile, with the chipset-only steps merged into one idle level (<see cref="FanCurve.FlattenIdle"/>).</summary>
+    public async Task<FanProfile> LoadProfileAsync(PerformanceMode mode)
+    {
+        var profile = FanProfiles.Load(mode, await GetRangesAsync().ConfigureAwait(false), ProbeNativeOk);
+        var idle = FanCurve.IdleSteps(await GetFansAsync().ConfigureAwait(false));
+        return profile with { Curve = FanCurve.FlattenIdle(profile.Curve, idle) };
+    }
 
     public async Task<ApplyPlan> PlanAsync(PerformanceMode mode)
     {
         var ranges = await GetRangesAsync().ConfigureAwait(false);
-        return FanProfiles.Plan(FanProfiles.Load(mode, ranges, ProbeNativeOk), ranges);
+        return FanProfiles.Plan(await LoadProfileAsync(mode).ConfigureAwait(false), ranges);
     }
 
     // ------------------------------------------------------------------------------------------ apply
@@ -234,6 +242,50 @@ public sealed class FanControlService
         }
     }
 
+    /// <summary>
+    /// Entering Custom also raises a WMI mode event, on which LLT applies its own preset in parallel with us. That preset
+    /// has LLT's minimum fan table (level 1 where we want 0), and whichever write lands last wins. Write ours once more
+    /// when LLT is done. Several calls in a row end in one write.
+    /// </summary>
+    public async Task ReassertFanTableAsync(string reason)
+    {
+        try
+        {
+            var seq = Interlocked.Increment(ref _reassertSeq);
+            if (_applied is not { FanTable: { } table, FirmwareMode: PowerModeState.GodMode } plan) return;
+            await Task.Delay(ReapplyDelay).ConfigureAwait(false);
+            if (seq != Volatile.Read(ref _reassertSeq)) return;
+
+            await _writeLock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                // The guard's own table stays while it is engaged; its release writes ours again.
+                if (!ReferenceEquals(plan, _applied) || _guard.Engaged) return;
+                if (await ReadFirmwareModeAsync().ConfigureAwait(false) != PowerModeState.GodMode) return;
+                await WriteFanTableAsync(table, $"fan_table (again after {reason})").ConfigureAwait(false);
+            }
+            finally { _writeLock.Release(); }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Fan table reassert", ex);
+        }
+    }
+
+    /// <summary>
+    /// The log line for fans that started or stopped between two samples, with the temperatures around it; null if
+    /// nothing changed. This is how to tell which sensor started them. Pure, tested.
+    /// </summary>
+    public static string? DescribeFanChange(SensorReading? before, SensorReading now)
+    {
+        if (before is null || Running(before) is not { } was || Running(now) is not { } runs || was == runs) return null;
+        return $"FANS {(runs ? "STARTED" : "STOPPED")}: CPU fan {Show(before.CpuFanRpm, now.CpuFanRpm)} RPM, GPU fan {Show(before.GpuFanRpm, now.GpuFanRpm)} RPM; " +
+               $"CPU {Show(before.CpuTempC, now.CpuTempC)} C, GPU {Show(before.GpuTempC, now.GpuTempC)} C, PCH {Show(before.PchTempC, now.PchTempC)} C";
+
+        static bool? Running(SensorReading r) => r.CpuFanRpm is null && r.GpuFanRpm is null ? null : r.CpuFanRpm > 0 || r.GpuFanRpm > 0;
+        static string Show(int? a, int? b) => $"{a?.ToString() ?? "-"} -> {b?.ToString() ?? "-"}";
+    }
+
     /// <summary>Forget the applied plan (the firmware left the mode it was written for, e.g. Fn+Q).</summary>
     public void Forget(string reason)
     {
@@ -278,6 +330,7 @@ public sealed class FanControlService
                 target, $"[{FanCurve.Format(curve)}] fsid={fsid}",
                 () => WMI.LenovoFanMethod.FanSetTableAsync(bytes),
                 null)).ConfigureAwait(false);
+            _lastTableWrite = $"[{FanCurve.Format(curve)}] at {DateTime.Now:HH:mm:ss}";
             return curve.ToArray();
         }
         catch (Exception ex)
@@ -350,6 +403,7 @@ public sealed class FanControlService
             if (watch && _guardTimer is null)
             {
                 _guard = NewGuard();
+                _lastReading = null;
                 _guardTimer = new System.Threading.Timer(_ => _ = GuardTickAsync(), null, GuardInterval, GuardInterval);
                 Logger.WriteLine($"Fan safety guard on (CPU >= {_guard.CpuHot} C, GPU >= {_guard.GpuHot} C or PCH >= {_guard.PchHot} C for 2 samples -> full speed)");
             }
@@ -372,6 +426,8 @@ public sealed class FanControlService
         {
             var r = await _sensors.ReadAsync().ConfigureAwait(false);
             if (ReferenceEquals(r, SensorReading.Empty)) return; // the window's poll is reading right now: skip, don't count
+            if (DescribeFanChange(_lastReading, r) is { } change) Logger.WriteLine($"{change}; our last table {_lastTableWrite}");
+            _lastReading = r;
             var action = _guard.Next(r.CpuTempC, r.GpuTempC, r.PchTempC);
             switch (action)
             {

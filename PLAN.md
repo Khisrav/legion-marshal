@@ -153,8 +153,14 @@ sleep handling), UI `Forms/FansForm(.Designer).cs`.
   65 65 65 65 65 68 71 75 80 90) and sensor 1 (chipset/PCH, 37 41 44 47 on steps 1-4 only). The fan runs at the
   highest step either sensor reached, so with `[0,0,3,4,...]` a PCH at 44-47 °C gives level 3-4. Sensor naming
   follows LLT's feature ids (0x0501 PCH, 0x0504 CPU, 0x0505 GPU); the diagnostics report now prints both so this
-  can be confirmed. The charts label each step with both sensors, the header shows PCH, and the safety guard also
-  watches PCH ≥ 80 °C (`guard_pch`).
+  can be confirmed. The header shows PCH, and the safety guard also watches PCH ≥ 80 °C (`guard_pch`).
+- **Curves follow CPU and GPU only** (2026-12-22, your request): steps 1-4 share one CPU and one GPU threshold, so only
+  the PCH tells them apart. They are written with one common level (`FanCurve.FlattenIdle`) and shown as one idle point.
+- **Fans at 0 RPM jump to 1700 at idle in Custom** (2026-12-22, your report). Found: LLT applies its preset (minimum
+  table, level 1) on the mode event in parallel with our write; our table is now written again 4 s later. Suspected,
+  not proven: once the PCH reaches step 1 (37 °C), the EC runs level 0 as level 1. Both `clamped` probes fit (PCH 40 °C
+  in the second), and so does the report (PCH 37 °C, CPU 43 °C). The log now has `FANS STARTED` / `FANS STOPPED` lines;
+  the first one: 0 -> 1700 RPM at PCH 38 -> 39 °C, CPU 46 °C, dGPU off, 66 s after our last table write.
 - Probe A said "ignored" and FSID said "no effect": curves on Silent/Balanced/Turbo/Extreme work only as virtual
   profiles, and both fans share one curve.
 - Window behaviour (your request): the window no longer hides when another window gets focus (`auto_hide`, opt-in
@@ -181,7 +187,7 @@ bundled signed IntelMSR module), `Undervolt` (values, per-mode profiles, `Underv
 
 | Done | Feature | Est. | Notes |
 |:---:|---|---:|---|
-| [ ] | NVIDIA core / memory offset + max clock per profile | 2 h | Built. `GpuTuningService` over NvAPIWrapper (`SetPerformanceStates20` on P0, read-back `GetPerformanceStates20`); offered range = driver P0 `DeltaRange` ∩ G-Helper caps (core ±250, memory ±500, config `min/max_gpu_core`, `min/max_gpu_memory`), 5 MHz steps. Clock limit via `nvidia-smi -lgc 0,N` / `-rgc` (G-Helper), read-back from the NVAPI boost lock (unverified on this driver). Per mode (`gpu_*_<mode>`, "Apply GPU Clocks"); written on mode change, verified after resume / AC change. dGPU off (Eco, WMI check) = no NVAPI call, the write waits for `dGPU connected`. GPU tab hidden in Eco. Test: T3.1, T3.10–T3.12 |
+| [ ] | NVIDIA core / memory offset + max clock per profile | 2 h | Built. `GpuTuningService` over NvAPIWrapper (`SetPerformanceStates20` on P0, read-back `GetPerformanceStates20`); offered range = driver P0 `DeltaRange` ∩ our caps (2x G-Helper: core ±500, memory ±1000, config `min/max_gpu_core`, `min/max_gpu_memory`), 5 MHz steps. Clock limit via `nvidia-smi -lgc 0,N` / `-rgc` (G-Helper), read-back from the NVAPI boost lock (unverified on this driver). Per mode (`gpu_*_<mode>`, "Apply GPU Clocks"); written on mode change, verified after resume / AC change. dGPU off (Eco, WMI check) = no NVAPI call, the write waits for `dGPU connected`. GPU tab hidden in Eco. Test: T3.1, T3.10–T3.12 |
 | [ ] | Intel CPU undervolt (core + cache, 0 to −150 mV) with lock probe | 3 h | Built. `PawnIoMsr` loads the signed IntelMSR module (bundled, the copy G-Helper ships; allowlist has 0x150 R/W and 0x198 R), calls pinned to CPU 0; `OcMailboxClient` writes the command, polls bit 63, checks the status byte. Per mode (`uv_*_<mode>`, "Apply Undervolt"), 5 mV steps. Lock probe: per-plane read, 0 mV write + read-back, −10 mV core + cache with read-back and VID (0x198) average, previous offsets restored; "locked" hides the Advanced tab; until "unlocked" the sliders are disabled. Test: T3.2–T3.4, T3.7 |
 | [ ] | AMD Curve Optimizer (behind capability check) | 2 h | **Documented stub, not ported**: `AmdCurveOptimizer.IsAvailable = false`; CPU vendor from CPUID. G-Helper's RyzenSMU path (~20 KB of per-family SMU addresses + RyzenSMU module) can't be tested on the Intel target, so it was disproportionate. Advanced stays hidden on AMD; diagnostics say why. |
 | [ ] | Undervolt safety: +30 s apply, crash flag, reset to stock, re-apply + verify after resume / mode change | 1.5 h | Built. A new non-stock value writes `undervolt-trial.txt` (write-through, flushed) before the MSR write; after 30 s it becomes the mode's confirmed value (`uv_ok_<mode>`) and the flag is deleted. Flag at start = crash: 0 mV written, Apply unticked for that mode, sliders = last confirmed, message box. Quit during a trial clears the flag without confirming. Reset to stock: 0 mV + Apply unticked everywhere. Mode change applies the mode's target; resume (+12 s) and AC change (+4 s) read back and re-write on mismatch. Test: T3.4–T3.9 |

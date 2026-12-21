@@ -56,6 +56,33 @@ public static class FanCurve
         return result;
     }
 
+    /// <summary>
+    /// How many leading steps neither the CPU nor the GPU can select on its own, because the next step has the same
+    /// threshold (16IAX10: CPU 65 °C on steps 1-5, GPU 53 °C on steps 1-6, so 4). Only the chipset (PCH) sensor
+    /// tells these steps apart. 0 if there is nothing to merge.
+    /// </summary>
+    public static int IdleSteps(IReadOnlyList<FanInfo> fans)
+    {
+        if (fans.Count == 0) return 0;
+        return fans.Min(f =>
+        {
+            var n = 0;
+            while (n < Points - 1 && f.Temps[n] is { } t && f.Temps[n + 1] == t) n++;
+            return n;
+        });
+    }
+
+    /// <summary>
+    /// Gives every idle step the level of the first one, so the chipset sensor can no longer change the fan speed:
+    /// the curve then follows the CPU and GPU only.
+    /// </summary>
+    public static int[] FlattenIdle(IReadOnlyList<int> curve, int idleSteps)
+    {
+        var result = Normalize(curve);
+        for (var i = 1; i < Math.Min(idleSteps, Points); i++) result[i] = result[0];
+        return result;
+    }
+
     /// <summary>Shift+drag: moves every point by the same amount (clamped).</summary>
     public static int[] Shift(IReadOnlyList<int> curve, int delta) =>
         Normalize(curve.Select(v => v + delta).ToArray());

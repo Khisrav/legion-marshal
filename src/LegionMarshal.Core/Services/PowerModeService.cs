@@ -223,6 +223,7 @@ public sealed class PowerModeService
 
             if (!await _fans.ApplyExtrasAsync(plan, origin).ConfigureAwait(false))
                 Logger.WriteLine($"{mode}: some fan/limit writes failed (see HW WRITE lines)");
+            _ = _fans.ReassertFanTableAsync("mode change");
         }
         catch (PowerModeUnavailableWithoutACException)
         {
@@ -274,7 +275,12 @@ public sealed class PowerModeService
                 var actual = await ReadFirmwareAsync().ConfigureAwait(false) ?? eventState;
                 var previous = _firmware;
                 _firmware = actual;
-                if (actual == previous) return; // our own write arriving late, or LLT re-applying Custom
+                if (actual == previous)
+                {
+                    // Our own write arriving late: LLT has just applied its preset, and with it its own fan table.
+                    if (actual == PowerModeState.GodMode) await _fans.ReassertFanTableAsync(source).ConfigureAwait(false);
+                    return;
+                }
 
                 // The firmware left the mode our curve/limits were written for (Fn+Q).
                 if (_fans.Applied is { } applied && applied.FirmwareMode != actual) _fans.Forget($"{source}: firmware now {actual}");

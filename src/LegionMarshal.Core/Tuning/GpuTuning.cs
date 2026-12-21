@@ -40,8 +40,8 @@ public sealed record GpuProfile(PerformanceMode Mode, GpuClocks Clocks, bool App
 
 /// <summary>
 /// Pure GPU-tuning rules (unit-tested) and the per-mode config keys (G-Helper names with our mode suffix):
-/// gpu_core_turbo, gpu_memory_turbo, gpu_clock_limit_turbo, gpu_apply_turbo. Caps are G-Helper's defaults and
-/// config keys (min_gpu_core / max_gpu_core -250..+250, min_gpu_memory / max_gpu_memory -500..+500), always inside
+/// gpu_core_turbo, gpu_memory_turbo, gpu_clock_limit_turbo, gpu_apply_turbo. Caps are twice G-Helper's defaults, with its
+/// config keys (min_gpu_core / max_gpu_core -500..+500, min_gpu_memory / max_gpu_memory -1000..+1000), always inside
 /// the driver's DeltaRange.
 /// </summary>
 public static class GpuTuning
@@ -52,9 +52,9 @@ public static class GpuTuning
 
     public static int MinClockLimit => AppConfig.Get("min_gpu_clock", DefaultMinClockLimit);
 
-    public static ClockRange CoreCap => new(AppConfig.Get("min_gpu_core", -250), AppConfig.Get("max_gpu_core", 250));
+    public static ClockRange CoreCap => new(AppConfig.Get("min_gpu_core", -500), AppConfig.Get("max_gpu_core", 500));
 
-    public static ClockRange MemoryCap => new(AppConfig.Get("min_gpu_memory", -500), AppConfig.Get("max_gpu_memory", 500));
+    public static ClockRange MemoryCap => new(AppConfig.Get("min_gpu_memory", -1000), AppConfig.Get("max_gpu_memory", 1000));
 
     /// <summary>Driver range (kHz) intersected with our cap (MHz). Empty / non-editable driver range = not adjustable.</summary>
     public static ClockRange Effective(int driverMinKhz, int driverMaxKhz, bool editable, ClockRange cap)

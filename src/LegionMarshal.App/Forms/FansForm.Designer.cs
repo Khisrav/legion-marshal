@@ -330,7 +330,7 @@ namespace LegionMarshal.App.Forms
             labelFansNote.Name = "labelFansNote";
             labelFansNote.Padding = new Padding(18, 0, 10, 0);
             labelFansNote.Size = new Size(810, 100);
-            labelFansNote.Text = "Both fans share one table. A fan runs at the highest step any of its sensors reached; the CPU fan also follows the chipset (PCH, lower labels). Shift+drag moves all points.";
+            labelFansNote.Text = "Both fans share one curve: each follows its own chip, CPU or GPU. The first point is the speed below the first temperature. Shift+drag moves all points.";
 
             tableFanCharts.ColumnCount = 1;
             tableFanCharts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
