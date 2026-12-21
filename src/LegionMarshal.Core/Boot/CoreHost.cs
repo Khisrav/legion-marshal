@@ -39,6 +39,10 @@ public static class CoreHost
     public static Fans.FanProbeService Probes => Resolve<Fans.FanProbeService>();
     public static Tuning.UndervoltService Undervolt => Resolve<Tuning.UndervoltService>();
     public static Tuning.GpuTuningService GpuTuning => Resolve<Tuning.GpuTuningService>();
+    public static OpenKeyService OpenKey => Resolve<OpenKeyService>();
+
+    public static Automation.AutomationService Automations => Resolve<Automation.AutomationService>();
+    public static Lighting.LightingService Lighting => Resolve<Lighting.LightingService>();
 
     /// <summary>
     /// Must be called on the UI thread, after a WindowsFormsSynchronizationContext exists:
@@ -95,6 +99,7 @@ public static class CoreHost
             builder.RegisterType<BatteryService>().AsSelf().SingleInstance();
             builder.RegisterType<SensorService>().AsSelf().SingleInstance();
             builder.RegisterType<TogglesService>().AsSelf().SingleInstance();
+            builder.RegisterType<OpenKeyService>().AsSelf().SingleInstance();
 
             // Phase 2.
             builder.RegisterType<Fans.FanControlService>().AsSelf().SingleInstance();
@@ -104,6 +109,13 @@ public static class CoreHost
             // before StartupAsync and nothing at all until the user ticks an Apply box.
             builder.RegisterType<Tuning.UndervoltService>().AsSelf().SingleInstance();
             builder.RegisterType<Tuning.GpuTuningService>().AsSelf().SingleInstance();
+
+            // Phase 4. Reacts to nothing before StartAsync; listens for games only while a game rule is set.
+            builder.RegisterType<Automation.GameDetectionService>().AsSelf().SingleInstance();
+            builder.RegisterType<Automation.AutomationService>().AsSelf().SingleInstance();
+
+            // Phase 5. Reads when asked; writes on a user change or while an "off on battery / asleep" option is on.
+            builder.RegisterType<Lighting.LightingService>().AsSelf().SingleInstance();
         }
     }
 }

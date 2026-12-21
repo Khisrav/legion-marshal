@@ -1,3 +1,4 @@
+using LegionMarshal.Core.Automation;
 using LegionMarshal.Core.Config;
 using LegionMarshal.Core.Fans;
 using LegionMarshal.Core.Logging;
@@ -13,14 +14,16 @@ namespace LegionMarshal.Core.Services;
 /// <see cref="PowerModeListener"/> (smart-fan-mode WMI event) and <see cref="ThermalModeListener"/> (thermal-mode event).
 /// Phase 2: every switch follows the mode's <see cref="ApplyPlan"/> (fan curve / power limits, native or virtual
 /// profile) through <see cref="FanControlService"/>.
-/// Optional auto-switch on AC/battery: remembers the last mode chosen on each power source (G-Helper behaviour);
-/// off by default.
+/// Remembers the last mode chosen on each power source when that source's rule is "last used"; the automations
+/// themselves (power source, games) are in <see cref="AutomationService"/>.
 /// </summary>
 public sealed class PowerModeService
 {
     private const string VirtualKey = "virtual_profile";
     private static readonly TimeSpan SetTimeout = TimeSpan.FromSeconds(25);
     private static readonly TimeSpan EventSettle = TimeSpan.FromMilliseconds(400);
+    /// <summary>Fn+Q is pressed several times in a row: a custom profile is written only once the mode stays put.</summary>
+    private static readonly TimeSpan FnQDebounce = TimeSpan.FromSeconds(1);
 
     private readonly PowerModeFeature _feature;
     private readonly PowerSourceService _power;
@@ -28,11 +31,15 @@ public sealed class PowerModeService
     private readonly SemaphoreSlim _setLock = new(1, 1);
     private volatile int _settingDepth;
     private int _eventSeq;
+    private int _setSeq;
     private PerformanceMode? _current;
     private PowerModeState? _firmware;
 
     /// <summary>Raised (thread-pool thread) whenever the mode is known to have changed, by us or by Fn+Q.</summary>
     public event EventHandler<PerformanceMode>? ModeChanged;
+
+    /// <summary>Raised (thread-pool thread) when the user picked a mode: button, tray menu or Fn+Q. Not for automations.</summary>
+    public event EventHandler<PerformanceMode>? UserChose;
 
     public PowerModeService(PowerModeFeature feature, PowerModeListener powerModeListener,
         ThermalModeListener thermalModeListener, PowerSourceService power, FanControlService fans)
@@ -47,23 +54,46 @@ public sealed class PowerModeService
         {
             if (ModeMapping.FromThermal(e.State) is { } m) OnFirmwareMode(ModeMapping.ToLenovo(m), "thermal mode event");
         };
-        power.Changed += async (_, onAc) => await ApplyAutoSwitchAsync(onAc, "power source changed");
-        power.Resumed += async (_, _) => await ResyncAfterResumeAsync();
     }
 
-    /// <summary>After LLT's resume handling has settled, read the firmware again so the window shows the truth.</summary>
-    private async Task ResyncAfterResumeAsync()
+    /// <summary>
+    /// Called once LLT's own resume handling has settled: puts the active profile back (mode, curve, limits), or shows
+    /// the mode the user picked meanwhile.
+    /// </summary>
+    public async Task RestoreAfterResumeAsync()
     {
-        try
+        if (await ReadFirmwareAsync().ConfigureAwait(false) is not { } now) return;
+        var action = _current is { } active
+            ? ResumePolicy.Decide(_firmware, _fans.Applied?.Profile == active, now)
+            : ResumeAction.Adopt;
+        Logger.WriteLine($"After resume: firmware {now}, was {_firmware?.ToString() ?? "unknown"} ({_current?.ToString() ?? "-"}): {action}");
+
+        switch (action)
         {
-            await Task.Delay(PowerSourceService.SleepTransition + TimeSpan.FromSeconds(1)).ConfigureAwait(false);
-            var mode = await GetAsync().ConfigureAwait(false);
-            Logger.WriteLine($"After resume: firmware {_firmware}, showing {mode}");
+            case ResumeAction.Rewrite:
+                await ReapplyAsync("resume").ConfigureAwait(false);
+                break;
+            case ResumeAction.SelectAgain:
+                await SetInternalAsync(_current!.Value, userClicked: false, "resume").ConfigureAwait(false);
+                break;
+            case ResumeAction.Adopt:
+                if (_fans.Applied is { } applied && applied.FirmwareMode != now) _fans.Forget($"resume: firmware now {now}");
+                await GetAsync().ConfigureAwait(false);
+                break;
         }
-        catch (Exception ex)
-        {
-            Logger.Error("Resume resync", ex);
-        }
+    }
+
+    /// <summary>
+    /// The current mode's ticked curve / limits, at app start. A restart of the app or Windows leaves the firmware mode
+    /// but not reliably our values, and the fan safety guard only watches a curve this app has applied.
+    /// Writes nothing unless the user ticked an Apply box for this mode.
+    /// </summary>
+    public async Task ApplyProfileOnStartupAsync()
+    {
+        if (_current is not { } mode || _fans.Applied?.Profile == mode) return;
+        if (!(await _fans.LoadProfileAsync(mode).ConfigureAwait(false)).IsCustomised) return;
+        var result = await ReapplyAsync("startup").ConfigureAwait(false);
+        if (result != ModeChangeResult.Ok) Logger.WriteLine($"Startup: {mode} fan curve / limits not applied: {result}");
     }
 
     public PerformanceMode? Current => _current;
@@ -71,7 +101,6 @@ public sealed class PowerModeService
     /// <summary>The profile running as Custom underneath (approach B), or null.</summary>
     public PerformanceMode? VirtualProfile => ModeMapping.ParseKey(AppConfig.GetString(VirtualKey));
 
-    public bool AutoSwitch => AppConfig.Is(ConfigKeys.AutoModeSwitch);
 
     public bool AllowAllModesOnBattery => AppConfig.Is(ConfigKeys.AllowAllModesOnBattery);
 
@@ -87,6 +116,9 @@ public sealed class PowerModeService
     /// <summary>Reads the mode from the firmware (null if it can't be read, e.g. not elevated).</summary>
     public async Task<PerformanceMode?> GetAsync()
     {
+        // LLT parks Custom in Balance around sleep; showing that would also drop our virtual profile.
+        if (_power.InSleepTransition && _current is not null) return _current;
+
         var state = await ReadFirmwareAsync().ConfigureAwait(false);
         if (state is null) return null;
         _firmware = state;
@@ -113,6 +145,9 @@ public sealed class PowerModeService
 
     /// <summary>User-clicked mode change. Remembered for the current power source when auto-switch is on.</summary>
     public Task<ModeChangeResult> SetAsync(PerformanceMode mode) => SetInternalAsync(mode, userClicked: true, "user");
+
+    /// <summary>Mode change by an automation: not remembered as the user's choice.</summary>
+    public Task<ModeChangeResult> SetAutomaticAsync(PerformanceMode mode, string origin) => SetInternalAsync(mode, userClicked: false, origin);
 
     /// <summary>
     /// The Fans + Power window changed the current profile: write the new plan. Only the extras are written when
@@ -145,38 +180,25 @@ public sealed class PowerModeService
         Logger.WriteLine($"Allow all modes on battery: {allow}");
     }
 
-    /// <summary>Turning auto-switch on remembers the current mode for the current power source.</summary>
-    public void SetAutoSwitch(bool on)
+    /// <summary>"Last used" was just chosen for the current power source: start from the current mode.</summary>
+    public void RememberCurrent()
     {
-        AppConfig.Set(ConfigKeys.AutoModeSwitch, on);
-        Logger.WriteLine($"Auto-switch mode on AC/battery: {on}");
-        if (on && _current is { } mode) Remember(mode, _power.OnAc);
+        if (_current is { } mode) Remember(mode, _power.OnAc);
     }
 
-    /// <summary>Called once at startup: applies the remembered mode for the current source if auto-switch is on.</summary>
-    public Task ApplyAutoSwitchOnStartupAsync() => ApplyAutoSwitchAsync(_power.OnAc, "startup");
-
-    private async Task ApplyAutoSwitchAsync(bool onAc, string reason)
+    /// <summary>A mode the user picked: tell the automations and remember it if this source's rule is "last used".</summary>
+    private void OnUserChoice(PerformanceMode mode, bool userClicked)
     {
-        try
-        {
-            if (!AutoSwitch) return;
-            var current = _current ?? await GetAsync().ConfigureAwait(false);
-            var target = AutoSwitchPolicy.ModeForSource(true, onAc, RememberedFor(true), RememberedFor(false), current);
-            if (target is null) return;
-
-            Logger.WriteLine($"Auto-switch ({reason}): {(onAc ? "AC" : "battery")} -> {target}");
-            var result = await SetInternalAsync(target.Value, userClicked: false, $"auto-switch ({reason})").ConfigureAwait(false);
-            if (result != ModeChangeResult.Ok) Logger.WriteLine($"Auto-switch to {target} not applied: {result}");
-        }
-        catch (Exception ex)
-        {
-            Logger.Error("Auto-switch", ex);
-        }
+        // Right after plugging in or out the firmware changes modes by itself; only a click counts then.
+        if (!AutoSwitchPolicy.ShouldRemember(true, userClicked, _power.LastChange, DateTime.Now)) return;
+        if (AutomationSettings.Mode(_power.OnAc).LastUsed) Remember(mode, _power.OnAc);
+        try { UserChose?.Invoke(this, mode); }
+        catch (Exception ex) { Logger.Error("UserChose handler", ex); }
     }
 
     private async Task<ModeChangeResult> SetInternalAsync(PerformanceMode mode, bool userClicked, string origin)
     {
+        Interlocked.Increment(ref _setSeq);
         await _setLock.WaitAsync().ConfigureAwait(false);
         _settingDepth++;
         ApplyPlan plan;
@@ -223,9 +245,7 @@ public sealed class PowerModeService
         }
 
         Update(mode);
-        // Only clicks are remembered here; auto-switch applies an already remembered mode, and Fn+Q is handled in OnFirmwareMode.
-        if (userClicked && AutoSwitchPolicy.ShouldRemember(AutoSwitch, userClicked, _power.LastChange, DateTime.Now))
-            Remember(mode, _power.OnAc);
+        if (userClicked) OnUserChoice(mode, userClicked: true); // Fn+Q is handled in OnFirmwareMode
         return ModeChangeResult.Ok;
     }
 
@@ -258,7 +278,10 @@ public sealed class PowerModeService
 
                 // The firmware left the mode our curve/limits were written for (Fn+Q).
                 if (_fans.Applied is { } applied && applied.FirmwareMode != actual) _fans.Forget($"{source}: firmware now {actual}");
+                var left = previous == PowerModeState.GodMode ? VirtualProfile : null;
                 if (actual == PowerModeState.GodMode && AppConfig.Exists(VirtualKey)) AppConfig.Remove(VirtualKey); // Fn+Q into Custom
+
+                if (await FollowFnQAsync(left, actual).ConfigureAwait(false)) return;
 
                 if (Map(actual) is not { } mode) return;
                 if (Update(mode)) Logger.WriteLine($"Performance mode changed outside the app ({source}, e.g. Fn+Q): {mode}");
@@ -271,14 +294,38 @@ public sealed class PowerModeService
                     await _fans.ApplyExtrasAsync(plan, $"{source}").ConfigureAwait(false);
                 }
 
-                if (AutoSwitchPolicy.ShouldRemember(AutoSwitch, userClicked: false, _power.LastChange, DateTime.Now))
-                    Remember(mode, _power.OnAc);
+                OnUserChoice(mode, userClicked: false);
             }
             catch (Exception ex)
             {
                 Logger.Error("Mode event", ex);
             }
         });
+    }
+
+    /// <summary>
+    /// Fn+Q into a mode whose custom curve / limits run as a virtual profile (or out of one, see <see cref="FnQPolicy"/>):
+    /// the firmware has to be switched once more. Returns false when the firmware mode is already the right one, so the
+    /// caller just follows it. Off with fnq_apply = 0, and right after a power source change, when the firmware switches by itself.
+    /// </summary>
+    private async Task<bool> FollowFnQAsync(PerformanceMode? left, PowerModeState actual)
+    {
+        if (!AutomationSettings.FnQApply) return false;
+        if (!AutoSwitchPolicy.ShouldRemember(true, userClicked: false, _power.LastChange, DateTime.Now)) return false;
+        if (FnQPolicy.Target(left, actual) is not { } target) return false;
+        if ((await _fans.PlanAsync(target).ConfigureAwait(false)).FirmwareMode == actual) return false;
+
+        var sets = Volatile.Read(ref _setSeq);
+        await Task.Delay(FnQDebounce).ConfigureAwait(false);
+        if (sets != Volatile.Read(ref _setSeq) || _settingDepth > 0) return true; // a click or an automation came first
+        if (await ReadFirmwareAsync().ConfigureAwait(false) != actual) return true; // pressed again: that event decides
+
+        Logger.WriteLine($"Fn+Q: firmware {actual}{(left is { } l ? $", left {l} (running as Custom)" : "")} -> {target}");
+        if (await SetInternalAsync(target, userClicked: false, "Fn+Q").ConfigureAwait(false) == ModeChangeResult.Ok)
+            OnUserChoice(target, userClicked: true);
+        else
+            await GetAsync().ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>Stores the mode and raises <see cref="ModeChanged"/> if it differs. Returns true on change.</summary>

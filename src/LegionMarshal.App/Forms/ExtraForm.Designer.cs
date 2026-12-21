@@ -43,13 +43,53 @@ namespace LegionMarshal.App.Forms
             panelPower = new Panel();
             checkFlipToStart = new CheckBox();
 
+            panelAutoHeader = new Panel();
+            pictureAuto = new PictureBox();
+            labelAutoTitle = new Label();
+            labelAutoAc = new Label();
+            labelAutoBattery = new Label();
+            panelAutoMode = new Panel();
+            labelAutoMode = new Label();
+            comboModeAc = new RComboBox();
+            comboModeBattery = new RComboBox();
+            panelAutoGame = new Panel();
+            labelAutoGame = new Label();
+            comboGameAc = new RComboBox();
+            comboGameBattery = new RComboBox();
+            panelAutoGpu = new Panel();
+            labelAutoGpu = new Label();
+            comboGpuAc = new RComboBox();
+            comboGpuBattery = new RComboBox();
+            panelAutoScreen = new Panel();
+            labelAutoScreen = new Label();
+            comboScreenAc = new RComboBox();
+            comboScreenBattery = new RComboBox();
+            panelAutoChecks = new Panel();
+            checkFnQ = new CheckBox();
+
             panelSettingsHeader = new Panel();
             pictureSettings = new PictureBox();
             labelSettings = new Label();
             panelSettings = new Panel();
-            checkAutoMode = new CheckBox();
+
             checkAllowBattery = new CheckBox();
             checkAutoHide = new CheckBox();
+            panelOpenKey = new Panel();
+            labelOpenKey = new Label();
+            buttonOpenKey = new RButton();
+            panelKbSpeed = new Panel();
+            labelKbSpeed = new Label();
+            comboKbSpeed = new RComboBox();
+            panelKbDirection = new Panel();
+            labelKbDirection = new Label();
+            comboKbDirection = new RComboBox();
+            panelKbProfile = new Panel();
+            labelKbProfile = new Label();
+            comboKbProfile = new RComboBox();
+            panelKbChecks = new Panel();
+            checkKbRandom = new CheckBox();
+            checkKbBattery = new CheckBox();
+            checkKbSleep = new CheckBox();
 
             SuspendLayout();
 
@@ -76,6 +116,14 @@ namespace LegionMarshal.App.Forms
             SettingCheck(checkTouchpad, "checkTouchpad", "Disable touchpad", 3);
             SettingCheck(checkBacklight, "checkBacklight", "Keyboard backlight", 4);
 
+            ComboRow(panelKbSpeed, "panelKbSpeed", labelKbSpeed, "Effect speed", comboKbSpeed, "comboKbSpeed", 5);
+            ComboRow(panelKbDirection, "panelKbDirection", labelKbDirection, "Effect direction", comboKbDirection, "comboKbDirection", 6);
+            ComboRow(panelKbProfile, "panelKbProfile", labelKbProfile, "Keyboard profile (Fn+Space)", comboKbProfile, "comboKbProfile", 7);
+            SettingsPanel(panelKbChecks, "panelKbChecks", checkKbSleep, checkKbBattery, checkKbRandom);
+            SettingCheck(checkKbRandom, "checkKbRandom", "Random colors", 8);
+            SettingCheck(checkKbBattery, "checkKbBattery", "Keyboard light off on battery", 9);
+            SettingCheck(checkKbSleep, "checkKbSleep", "Keyboard light off while asleep", 9);
+
             // ============================ Power ============================
             HeaderPanel(panelPowerHeader, "panelPowerHeader", picturePower, AppResources.Battery, labelPowerTitle, "Power");
             ComboRow(panelUsb, "panelUsb", labelUsb, "Always-On USB", comboUsb, "comboUsb", 10);
@@ -83,12 +131,49 @@ namespace LegionMarshal.App.Forms
             SettingsPanel(panelPower, "panelPower", checkFlipToStart);
             SettingCheck(checkFlipToStart, "checkFlipToStart", "Flip to Start (power on when the lid opens)", 12);
 
+            // ============================ Automations ============================
+            HeaderPanel(panelAutoHeader, "panelAutoHeader", pictureAuto, AppResources.Gauge, labelAutoTitle, "Automations");
+            ColumnTitle(panelAutoHeader, labelAutoAc, "Plugged in", AcColumn);
+            ColumnTitle(panelAutoHeader, labelAutoBattery, "On battery", BatteryColumn);
+            PairRow(panelAutoMode, "panelAutoMode", labelAutoMode, "Performance mode", comboModeAc, comboModeBattery, 13);
+            PairRow(panelAutoGame, "panelAutoGame", labelAutoGame, "While a game runs", comboGameAc, comboGameBattery, 15);
+            PairRow(panelAutoGpu, "panelAutoGpu", labelAutoGpu, "GPU mode", comboGpuAc, comboGpuBattery, 17);
+            PairRow(panelAutoScreen, "panelAutoScreen", labelAutoScreen, "Screen refresh rate", comboScreenAc, comboScreenBattery, 19);
+            SettingsPanel(panelAutoChecks, "panelAutoChecks", checkFnQ);
+            SettingCheck(checkFnQ, "checkFnQ", "Fn+Q also applies custom fans and power limits", 20);
+
             // ============================ Other ============================
             HeaderPanel(panelSettingsHeader, "panelSettingsHeader", pictureSettings, AppResources.Settings, labelSettings, "Other");
-            SettingsPanel(panelSettings, "panelSettings", checkAutoHide, checkAllowBattery, checkAutoMode);
-            SettingCheck(checkAutoMode, "checkAutoMode", "Switch performance mode with the power source", 20);
+            SettingsPanel(panelSettings, "panelSettings", checkAutoHide, checkAllowBattery);
             SettingCheck(checkAllowBattery, "checkAllowBattery", "Allow Turbo / Extreme / Custom on battery", 21);
             SettingCheck(checkAutoHide, "checkAutoHide", "Hide the window when it loses focus", 22);
+
+            // Shortcut or Fn key that opens the window (ExtraForm.OpenKey.cs).
+            panelOpenKey.AutoSize = true;
+            panelOpenKey.Controls.Add(buttonOpenKey);
+            panelOpenKey.Controls.Add(labelOpenKey);
+            panelOpenKey.Dock = DockStyle.Top;
+            panelOpenKey.Name = "panelOpenKey";
+            panelOpenKey.Padding = new Padding(11, 5, 11, 0);
+            panelOpenKey.Size = new Size(870, 62);
+
+            labelOpenKey.AutoSize = true;
+            labelOpenKey.Location = new Point(21, 14);
+            labelOpenKey.Text = "Shortcut to open the app";
+
+            buttonOpenKey.Activated = false;
+            buttonOpenKey.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            buttonOpenKey.BackColor = SystemColors.ControlLight;
+            buttonOpenKey.BorderColor = Color.Transparent;
+            buttonOpenKey.BorderRadius = 2;
+            buttonOpenKey.FlatStyle = FlatStyle.Flat;
+            buttonOpenKey.Location = new Point(540, 5);
+            buttonOpenKey.Name = "buttonOpenKey";
+            buttonOpenKey.Secondary = true;
+            buttonOpenKey.Size = new Size(309, 50);
+            buttonOpenKey.TabIndex = 23;
+            buttonOpenKey.Text = "Ctrl+Shift+F12";
+            buttonOpenKey.UseVisualStyleBackColor = false;
 
             // ============================ Form ============================
             AutoScaleDimensions = new SizeF(192F, 192F);
@@ -97,13 +182,24 @@ namespace LegionMarshal.App.Forms
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
             ClientSize = new Size(900, 600);
             // Dock = Top stacks the last added control on top.
+            Controls.Add(panelOpenKey);
             Controls.Add(panelSettings);
             Controls.Add(panelSettingsHeader);
+            Controls.Add(panelAutoChecks);
+            Controls.Add(panelAutoScreen);
+            Controls.Add(panelAutoGpu);
+            Controls.Add(panelAutoGame);
+            Controls.Add(panelAutoMode);
+            Controls.Add(panelAutoHeader);
             Controls.Add(panelPower);
             Controls.Add(panelInstantBoot);
             Controls.Add(panelUsb);
             Controls.Add(panelPowerHeader);
             Controls.Add(panelKeyboard);
+            Controls.Add(panelKbChecks);
+            Controls.Add(panelKbProfile);
+            Controls.Add(panelKbDirection);
+            Controls.Add(panelKbSpeed);
             Controls.Add(panelKeyboardHeader);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             Margin = new Padding(5, 3, 5, 3);
@@ -170,7 +266,8 @@ namespace LegionMarshal.App.Forms
         }
 
         /// <summary>G-Helper's label + right-anchored combobox row (like "Memory assigned to iGPU").</summary>
-        private static void ComboRow(Panel panel, string name, Label label, string text, RComboBox combo, string comboName, int tabIndex)
+        private static void ComboRow(Panel panel, string name, Label label, string text, RComboBox combo, string comboName, int tabIndex,
+            int x = 540, int width = 309)
         {
             panel.AutoSize = true;
             panel.Controls.Add(combo);
@@ -190,14 +287,75 @@ namespace LegionMarshal.App.Forms
             combo.DropDownStyle = ComboBoxStyle.DropDownList;
             combo.FlatStyle = FlatStyle.Flat;
             combo.Font = new Font("Segoe UI", 9F);
-            combo.Location = new Point(540, 8);
+            combo.Location = new Point(x, 8);
             combo.Margin = new Padding(5, 11, 5, 9);
             combo.Name = comboName;
-            combo.Size = new Size(309, 40);
+            combo.Size = new Size(width, 40);
             combo.TabIndex = tabIndex;
         }
 
+        private const int AcColumn = 372;
+        private const int BatteryColumn = 614;
+        private const int PairWidth = 235;
+
+        private static void ColumnTitle(Panel header, Label label, string text, int x)
+        {
+            label.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            label.AutoSize = false;
+            label.Location = new Point(x, 8);
+            label.Size = new Size(PairWidth, 34);
+            label.Text = text;
+            header.Controls.Add(label);
+        }
+
+        /// <summary>A label with two comboboxes: plugged in and on battery.</summary>
+        private static void PairRow(Panel panel, string name, Label label, string text, RComboBox ac, RComboBox battery, int tabIndex)
+        {
+            ComboRow(panel, name, label, text, ac, name + "Ac", tabIndex, AcColumn, PairWidth);
+            ComboRow(panel, name, label, text, battery, name + "Battery", tabIndex + 1, BatteryColumn, PairWidth);
+            ac.AccessibleName = text + ", plugged in";
+            battery.AccessibleName = text + ", on battery";
+        }
+
         private ToolTip toolTip;
+
+        private Panel panelAutoHeader;
+        private PictureBox pictureAuto;
+        private Label labelAutoTitle;
+        private Label labelAutoAc;
+        private Label labelAutoBattery;
+        private Panel panelAutoMode;
+        private Label labelAutoMode;
+        private RComboBox comboModeAc;
+        private RComboBox comboModeBattery;
+        private Panel panelAutoGame;
+        private Label labelAutoGame;
+        private RComboBox comboGameAc;
+        private RComboBox comboGameBattery;
+        private Panel panelAutoGpu;
+        private Label labelAutoGpu;
+        private RComboBox comboGpuAc;
+        private RComboBox comboGpuBattery;
+        private Panel panelAutoScreen;
+        private Label labelAutoScreen;
+        private RComboBox comboScreenAc;
+        private RComboBox comboScreenBattery;
+        private Panel panelAutoChecks;
+        private CheckBox checkFnQ;
+
+        private Panel panelKbSpeed;
+        private Label labelKbSpeed;
+        private RComboBox comboKbSpeed;
+        private Panel panelKbDirection;
+        private Label labelKbDirection;
+        private RComboBox comboKbDirection;
+        private Panel panelKbProfile;
+        private Label labelKbProfile;
+        private RComboBox comboKbProfile;
+        private Panel panelKbChecks;
+        private CheckBox checkKbRandom;
+        private CheckBox checkKbBattery;
+        private CheckBox checkKbSleep;
 
         private Panel panelKeyboardHeader;
         private PictureBox pictureKeyboard;
@@ -225,8 +383,11 @@ namespace LegionMarshal.App.Forms
         private PictureBox pictureSettings;
         private Label labelSettings;
         private Panel panelSettings;
-        private CheckBox checkAutoMode;
+
         private CheckBox checkAllowBattery;
         private CheckBox checkAutoHide;
+        private Panel panelOpenKey;
+        private Label labelOpenKey;
+        private RButton buttonOpenKey;
     }
 }

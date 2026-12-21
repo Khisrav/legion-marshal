@@ -20,6 +20,11 @@ public sealed class GpuModeService
     /// <summary>Raised when LLT tells the driver the dGPU appeared (true) or went away (false).</summary>
     public event EventHandler<bool>? DgpuNotified;
 
+    /// <summary>Raised (thread-pool thread) after a mode was written, by a click or an automation.</summary>
+    public event EventHandler<GpuMode>? ModeWritten;
+
+    private readonly SemaphoreSlim _setLock = new(1, 1);
+
     public GpuModeService(HybridModeFeature feature, DGPUNotify dgpuNotify)
     {
         _feature = feature;
@@ -49,6 +54,21 @@ public sealed class GpuModeService
 
     /// <param name="from">The mode shown before the click (decides whether a restart is needed).</param>
     public async Task<GpuChangeOutcome> SetAsync(GpuMode mode, GpuMode? from)
+    {
+        GpuChangeOutcome outcome;
+        await _setLock.WaitAsync().ConfigureAwait(false);
+        try { outcome = await SetCoreAsync(mode, from).ConfigureAwait(false); }
+        finally { _setLock.Release(); }
+
+        if (outcome.Result is GpuChangeResult.Ok or GpuChangeResult.RestartRequired)
+        {
+            try { ModeWritten?.Invoke(this, mode); }
+            catch (Exception ex) { Logger.Error("GPU ModeWritten handler", ex); }
+        }
+        return outcome;
+    }
+
+    private async Task<GpuChangeOutcome> SetCoreAsync(GpuMode mode, GpuMode? from)
     {
         var target = ModeMapping.ToLenovo(mode);
         Logger.WriteLine($"Set GPU mode {mode} ({target}), was {from?.ToString() ?? "unknown"}");

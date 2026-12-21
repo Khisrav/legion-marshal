@@ -24,6 +24,8 @@ public sealed class PowerSourceService
         Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
         {
             if (e.Mode == Microsoft.Win32.PowerModes.Suspend) MarkSleeping();
+            // Before LLT's resume handling restores Custom: those mode events are not the user's either.
+            if (e.Mode == Microsoft.Win32.PowerModes.Resume) _transitionUntil = DateTime.Now + SleepTransition;
         };
 
         listener.Changed += (_, e) =>
@@ -40,6 +42,9 @@ public sealed class PowerSourceService
             }
         };
     }
+
+    /// <summary>Raised once per sleep, on Windows' event thread: handlers must finish within about a second.</summary>
+    public event EventHandler? Suspending;
 
     /// <summary>Raised (thread-pool thread) after resume from sleep, once LLT's own resume handling has run.</summary>
     public event EventHandler? Resumed;
@@ -64,6 +69,8 @@ public sealed class PowerSourceService
         _sleepingSince = DateTime.Now;
         _sleeping = true;
         Logger.WriteLine("Going to sleep");
+        try { Suspending?.Invoke(this, EventArgs.Empty); }
+        catch (Exception ex) { Logger.Error("Suspend handler", ex); }
     }
 
     public bool OnAc

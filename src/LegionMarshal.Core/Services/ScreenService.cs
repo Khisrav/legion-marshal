@@ -1,3 +1,4 @@
+using LegionMarshal.Core.Automation;
 using LegionMarshal.Core.Config;
 using LegionMarshal.Core.Logging;
 using LegionMarshal.Core.Util;
@@ -9,7 +10,8 @@ namespace LegionMarshal.Core.Services;
 
 /// <summary>
 /// Built-in panel: refresh rate (<see cref="RefreshRateFeature"/>), Overdrive (<see cref="OverDriveFeature"/>) and
-/// G-Helper's screen Auto (max rate on AC, 60 Hz on battery; config screen_auto, off by default).
+/// screen Auto (config screen_auto, off by default): one rate per power source, by default G-Helper's max on AC and
+/// 60 Hz on battery. <see cref="AutomationService"/> decides when it runs.
 /// </summary>
 public sealed class ScreenService
 {
@@ -25,8 +27,9 @@ public sealed class ScreenService
         _refreshRate = refreshRate;
         _overDrive = overDrive;
         _power = power;
-        power.Changed += async (_, onAc) => await ApplyAutoAsync(onAc, "power source changed");
     }
+
+    public void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
 
     public bool Auto => AppConfig.Is(ConfigKeys.ScreenAuto);
 
@@ -56,26 +59,37 @@ public sealed class ScreenService
         return await WriteRefreshAsync(hz, "user").ConfigureAwait(false);
     }
 
+    /// <summary>The Auto button. With both rules on "Don't change" Auto would do nothing, so it starts from the defaults again.</summary>
     public async Task SetAutoAsync()
     {
-        AppConfig.Set(ConfigKeys.ScreenAuto, true);
-        Logger.WriteLine("Screen Auto on");
+        if (AutomationSettings.Refresh(true) == RefreshRule.None && AutomationSettings.Refresh(false) == RefreshRule.None)
+        {
+            AutomationSettings.SetRefresh(true, RefreshRule.Default(true));
+            AutomationSettings.SetRefresh(false, RefreshRule.Default(false));
+        }
+        SetAuto(true);
         await ApplyAutoAsync(_power.OnAc, "Auto selected").ConfigureAwait(false);
     }
 
-    /// <summary>Called at startup and on power-source changes. Does nothing unless the user turned Auto on.</summary>
+    internal void SetAuto(bool on)
+    {
+        if (Auto == on) return;
+        AppConfig.Set(ConfigKeys.ScreenAuto, on);
+        Logger.WriteLine($"Screen Auto {(on ? "on" : "off")}");
+    }
+
+    /// <summary>Applies the rate for the power source. Does nothing unless the user turned Auto on.</summary>
     public async Task ApplyAutoAsync(bool onAc, string reason)
     {
         try
         {
             if (!Auto) return;
             var state = await GetAsync(withOverdrive: false).ConfigureAwait(false);
-            var target = AutoSwitchPolicy.RefreshForSource(true, onAc, state.AvailableHz, state.CurrentHz);
+            var target = RefreshRule.Resolve(AutomationSettings.Refresh(onAc), state.AvailableHz, state.CurrentHz);
             if (target is null) return;
 
             Logger.WriteLine($"Screen Auto ({reason}): {(onAc ? "AC" : "battery")} -> {target} Hz");
-            if (await WriteRefreshAsync(target.Value, $"Auto ({reason})").ConfigureAwait(false))
-                Changed?.Invoke(this, EventArgs.Empty);
+            if (await WriteRefreshAsync(target.Value, $"Auto ({reason})").ConfigureAwait(false)) RaiseChanged();
         }
         catch (Exception ex)
         {

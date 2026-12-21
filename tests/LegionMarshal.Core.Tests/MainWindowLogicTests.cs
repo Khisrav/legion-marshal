@@ -143,30 +143,6 @@ public sealed class MainWindowLogicTests
     // ------------------------------------------------------------------ auto-switch (performance mode)
 
     [Fact]
-    public void Auto_switch_off_never_changes_the_mode() =>
-        Assert.Null(AutoSwitchPolicy.ModeForSource(false, onAc: false, PerformanceMode.Turbo, PerformanceMode.Silent, PerformanceMode.Turbo));
-
-    [Fact]
-    public void Auto_switch_applies_the_mode_remembered_for_the_new_source()
-    {
-        Assert.Equal(PerformanceMode.Silent,
-            AutoSwitchPolicy.ModeForSource(true, onAc: false, PerformanceMode.Turbo, PerformanceMode.Silent, PerformanceMode.Turbo));
-        Assert.Equal(PerformanceMode.Turbo,
-            AutoSwitchPolicy.ModeForSource(true, onAc: true, PerformanceMode.Turbo, PerformanceMode.Silent, PerformanceMode.Silent));
-    }
-
-    [Fact]
-    public void Auto_switch_does_nothing_without_a_remembered_mode_or_when_already_there()
-    {
-        Assert.Null(AutoSwitchPolicy.ModeForSource(true, onAc: false, PerformanceMode.Turbo, null, PerformanceMode.Turbo));
-        Assert.Null(AutoSwitchPolicy.ModeForSource(true, onAc: true, PerformanceMode.Turbo, PerformanceMode.Silent, PerformanceMode.Turbo));
-    }
-
-    [Fact]
-    public void Unknown_current_mode_still_applies_the_remembered_one() =>
-        Assert.Equal(PerformanceMode.Balanced, AutoSwitchPolicy.ModeForSource(true, onAc: true, PerformanceMode.Balanced, null, null));
-
-    [Fact]
     public void Clicks_are_remembered_only_when_auto_switch_is_on()
     {
         var now = new DateTime(2026, 12, 11, 12, 0, 0);
@@ -183,32 +159,13 @@ public sealed class MainWindowLogicTests
         Assert.True(AutoSwitchPolicy.ShouldRemember(true, userClicked: false, null, now)); // Fn+Q, no source change this session
     }
 
-    // ------------------------------------------------------------------ screen Auto
-
-    [Fact]
-    public void Screen_auto_picks_max_on_ac_and_60_on_battery()
-    {
-        int[] rates = [60, 165];
-        Assert.Equal(165, AutoSwitchPolicy.RefreshForSource(true, onAc: true, rates, 60));
-        Assert.Equal(60, AutoSwitchPolicy.RefreshForSource(true, onAc: false, rates, 165));
-    }
-
-    [Fact]
-    public void Screen_auto_does_nothing_when_off_already_right_or_single_rate()
-    {
-        int[] rates = [60, 165];
-        Assert.Null(AutoSwitchPolicy.RefreshForSource(false, onAc: false, rates, 165));
-        Assert.Null(AutoSwitchPolicy.RefreshForSource(true, onAc: true, rates, 165));
-        Assert.Null(AutoSwitchPolicy.RefreshForSource(true, onAc: false, [165], 165));
-        Assert.Null(AutoSwitchPolicy.RefreshForSource(true, onAc: false, [], 0));
-    }
+    // ------------------------------------------------------------------ screen
 
     [Fact]
     public void Low_refresh_falls_back_to_the_lowest_rate_without_60()
     {
         Assert.Equal(60, AutoSwitchPolicy.LowRefresh([48, 60, 240]));
         Assert.Equal(90, AutoSwitchPolicy.LowRefresh([90, 144]));
-        Assert.Equal(90, AutoSwitchPolicy.RefreshForSource(true, onAc: false, [90, 144], 144));
     }
 
     [Fact]

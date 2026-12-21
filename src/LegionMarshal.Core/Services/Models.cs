@@ -99,7 +99,7 @@ public sealed record DeviceToggleState(ToggleId Id, IReadOnlyList<string> Values
 /// <summary>Config keys added in Phase 1 (all default to off/absent, so first launch writes nothing).</summary>
 public static class ConfigKeys
 {
-    /// <summary>1 = switch performance mode when the power source changes (remembers one mode per source).</summary>
+    /// <summary>Phase 1's single switch for "last used" on both sources; read only until auto_mode_ac / _battery exist.</summary>
     public const string AutoModeSwitch = "auto_mode_switch";
     /// <summary>Mode remembered for AC, e.g. "turbo".</summary>
     public const string ModeAc = "mode_ac";
@@ -107,7 +107,7 @@ public static class ConfigKeys
     public const string ModeBattery = "mode_battery";
     /// <summary>1 = let Turbo / Extreme / Custom run on battery (LLT blocks them by default).</summary>
     public const string AllowAllModesOnBattery = "allow_all_modes_on_battery";
-    /// <summary>1 = screen Auto: max refresh on AC, 60 Hz on battery.</summary>
+    /// <summary>1 = screen Auto: a refresh rate per power source (auto_screen_ac / _battery, default max / 60 Hz).</summary>
     public const string ScreenAuto = "screen_auto";
 
     /// <summary>1 = hide the window when it loses focus (G-Helper behaviour). Default off: the window stays open.</summary>
@@ -115,4 +115,10 @@ public static class ConfigKeys
 
     /// <summary>1 = keep the window (and Extra / Fans) above other windows.</summary>
     public const string Topmost = "topmost";
+
+    /// <summary>Shortcut that opens the window, e.g. "Ctrl+Alt+L". Absent: Ctrl+Shift+F12.</summary>
+    public const string OpenHotkey = "open_hotkey";
+
+    /// <summary>Firmware code of the Fn key that opens the window. Absent: none set.</summary>
+    public const string OpenKey = "open_key";
 }

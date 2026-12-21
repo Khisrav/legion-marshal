@@ -11,7 +11,7 @@ namespace LegionMarshal.App.Forms
     /// <summary>
     /// Phase 3 tabs of the Fans + Power window: GPU (NVIDIA clock offsets and clock limit) and Advanced (Intel
     /// undervolt), per performance mode like the curve and limits. Each tab is hidden when unsupported (Eco / no NVIDIA;
-    /// not Intel / no PawnIO / lock probe "locked"). The UI only calls Core services.
+    /// not Intel / no PawnIO). A BIOS voltage lock keeps the tab and explains itself. The UI only calls Core services.
     /// </summary>
     public sealed partial class FansForm
     {
@@ -47,8 +47,14 @@ namespace LegionMarshal.App.Forms
 
             if (CoreHost.IsInitialized)
             {
-                CoreHost.Undervolt.StateChanged += (_, _) => OnUi(() =>
+                CoreHost.Undervolt.StateChanged += (_, _) => OnUi(async () =>
                 {
+                    // The BIOS lock can show up at the first write: redraw the tab with the explanation.
+                    if (!PreviewMode && Visible && CoreHost.Undervolt.GetStatus().Availability != _uvStatus.Availability)
+                    {
+                        await LoadAsync(_editing);
+                        return;
+                    }
                     if (!PreviewMode && Visible) _uvProfile = UndervoltProfiles.Load(_editing);
                     ShowUvStatus();
                 });

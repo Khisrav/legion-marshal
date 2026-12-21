@@ -73,7 +73,7 @@ public sealed class FanControlService
         _godMode = godMode;
         _powerMode = powerMode;
         _sensors = sensors;
-        power.Resumed += async (_, _) => await ReapplyAfterAsync("resume");
+        // Resume is handled by PowerModeService.RestoreAfterResumeAsync, which can also select a lost Custom again.
         power.Changed += async (_, _) => await ReapplyAfterAsync("power source change");
     }
 
@@ -313,7 +313,7 @@ public sealed class FanControlService
     }
 
     /// <summary>
-    /// LLT re-applies its God Mode preset (with LLT's fan-table minimum) after resume and on AC plug-in, and the
+    /// LLT re-applies its God Mode preset (with LLT's fan-table minimum) on AC plug-in, and the
     /// firmware may reload its own values. Re-write our extras a few seconds later if their mode is still active.
     /// </summary>
     private async Task ReapplyAfterAsync(string reason)

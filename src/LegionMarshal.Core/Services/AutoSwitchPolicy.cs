@@ -9,18 +9,6 @@ public static class AutoSwitchPolicy
     /// </summary>
     public static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(10);
 
-    /// <summary>
-    /// Mode to apply after a power-source change (or at startup), or null to leave the mode alone:
-    /// auto-switch off, nothing remembered for this source yet, or already in that mode.
-    /// </summary>
-    public static PerformanceMode? ModeForSource(bool enabled, bool onAc, PerformanceMode? acMode,
-        PerformanceMode? batteryMode, PerformanceMode? current)
-    {
-        if (!enabled) return null;
-        var target = onAc ? acMode : batteryMode;
-        if (target is null || target == current) return null;
-        return target;
-    }
 
     /// <summary>Whether a mode change should be remembered as the choice for the current power source.</summary>
     public static bool ShouldRemember(bool enabled, bool userClicked, DateTime? lastSourceChange, DateTime now)
@@ -35,13 +23,5 @@ public static class AutoSwitchPolicy
     {
         if (available.Count == 0) return 60;
         return available.Contains(60) ? 60 : available.Min();
-    }
-
-    /// <summary>Screen Auto (G-Helper): max rate on AC, 60 Hz on battery. Null = nothing to change.</summary>
-    public static int? RefreshForSource(bool auto, bool onAc, IReadOnlyList<int> available, int current)
-    {
-        if (!auto || available.Count < 2) return null;
-        var target = onAc ? available.Max() : LowRefresh(available);
-        return target == current ? null : target;
     }
 }

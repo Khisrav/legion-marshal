@@ -18,6 +18,7 @@ internal sealed class TrayContext : ApplicationContext
     private readonly NotifyIcon _tray;
     private readonly CustomContextMenu _menu = new();
     private readonly bool _autostart;
+    private readonly GlobalHotkey _hotkey;
     private bool _diagnosticsRunning;
 
     public TrayContext(MainForm form, bool autostart)
@@ -49,6 +50,13 @@ internal sealed class TrayContext : ApplicationContext
         _menu.Closed += (_, _) => BuildMenu();
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+
+        _hotkey = new GlobalHotkey(_form.ToggleFromKey);
+        _form.Hotkey = _hotkey;
+        CoreHost.OpenKey.Pressed += (_, _) =>
+        {
+            if (!_form.IsDisposed) _form.BeginInvoke(_form.ToggleFromKey);
+        };
 
         _ = InitializeAsync();
     }
@@ -127,11 +135,13 @@ internal sealed class TrayContext : ApplicationContext
             _form.ApplyCapabilities(snap);
             _tray.Text = Truncate($"{AppInfo.Name} - {snap.Device.DisplayName}", 127);
 
-            // Reads the current modes only. The two automations below write only if the user turned them on
-            // earlier (config auto_mode_switch / screen_auto, both off by default), so a first launch changes nothing.
+            // Reads the current modes only. The automations and the mode's fan curve / limits are written only if the
+            // user turned them on earlier (rules and Apply boxes are off by default), so a first launch changes nothing.
             await _form.InitializeStateAsync();
-            if (snap.Has(Capability.PowerMode)) await CoreHost.PowerModes.ApplyAutoSwitchOnStartupAsync();
-            if (snap.Has(Capability.RefreshRate)) await CoreHost.Screen.ApplyAutoAsync(CoreHost.PowerSource.OnAc, "startup");
+            CoreHost.Undervolt.LockDetected += (_, _) => _form.OnUi(() => _tray.ShowBalloonTip(10000, AppInfo.Name,
+                "Undervolt not active: the BIOS locks it. See Fans + Power, Advanced.", ToolTipIcon.Warning));
+            await CoreHost.Automations.StartAsync();
+            await CoreHost.Lighting.StartAsync(); // writes only for "off on battery", or to give back a brightness it took
 
             // Phase 3: crash-flag check first (resets a crashed undervolt to stock), then the current mode's undervolt and
             // GPU clocks, only if the user ticked their Apply box earlier.
@@ -247,8 +257,13 @@ internal sealed class TrayContext : ApplicationContext
     private void Quit()
     {
         Logger.WriteLine("Quit requested");
-        if (CoreHost.IsInitialized) CoreHost.Undervolt.Shutdown();
+        if (CoreHost.IsInitialized)
+        {
+            CoreHost.Undervolt.Shutdown();
+            CoreHost.Lighting.Shutdown();
+        }
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        _hotkey.Dispose();
         _tray.Visible = false;
         _tray.Dispose();
         _form.Dispose();

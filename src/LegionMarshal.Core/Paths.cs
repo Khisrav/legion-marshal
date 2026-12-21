@@ -3,8 +3,10 @@ namespace LegionMarshal.Core;
 /// <summary>All files Legion Marshal writes live under %AppData%\LegionMarshal.</summary>
 public static class Paths
 {
-    public static string AppDataDir { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LegionMarshal");
+    /// <summary>Developer aid: LEGIONMARSHAL_DATA points test runs at another folder, away from the real settings.</summary>
+    public static string AppDataDir { get; } = Environment.GetEnvironmentVariable("LEGIONMARSHAL_DATA") is { Length: > 0 } dir
+        ? dir
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LegionMarshal");
 
     public static string ConfigFile => Path.Combine(AppDataDir, "config.json");
 

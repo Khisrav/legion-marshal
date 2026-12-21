@@ -85,6 +85,9 @@ public static class IntelOcMailbox
 /// <summary>Result of one mailbox command.</summary>
 public sealed record MailboxResult(bool Ok, byte Status, int OffsetMv, ulong Raw, string? Error = null)
 {
+    /// <summary>Status 1: the firmware locked the overclocking mailbox.</summary>
+    public bool IsLocked => !Ok && Status == 1;
+
     public string Describe() => Error ?? (Ok ? $"{OffsetMv} mV" : $"{IntelOcMailbox.StatusName(Status)} (raw 0x{Raw:X16})");
 }
 

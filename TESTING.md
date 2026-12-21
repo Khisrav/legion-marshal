@@ -203,15 +203,7 @@ Hovering the tray icon shows `Legion Marshal: <mode> · <GPU mode>` and, after t
 
 ### T1.7 Auto-switch performance mode with the power source (off by default)
 
-1. Extra → Other → tick **Switch performance mode with the power source**.
-2. On AC, click **Turbo**. Unplug. Click **Silent**. (These two choices are remembered: log `Remembered Turbo for AC`,
-   `Remembered Silent for battery`.)
-3. Plug in. **Expected:** within a few seconds Turbo (log: `Auto-switch (power source changed): AC -> Turbo`).
-4. Unplug. **Expected:** Silent.
-5. Untick the box, plug in. **Expected:** the mode stays Silent.
-
-If the firmware itself changes the mode when you unplug (some models drop Turbo on battery), that change is
-deliberately not remembered for 10 s after the switch.
+Replaced in Phase 4 by Extra → Automations: see T4.2. An old `auto_mode_switch: 1` still works as "Last used" on both sources.
 
 ### T1.8 GPU modes
 
@@ -463,8 +455,8 @@ Let the laptop idle. Advanced → **Run lock probe** (or Probes... → "Intel un
 0 mV write + read-back, the -10 mV write + read-back, and VID at 0 and -10 mV. The log ends with
 `PROBE UndervoltLock: restored core 0 mV, cache 0 mV`.
 - `unlocked`: the sliders and Apply Undervolt become active.
-- `locked`: the **Advanced button disappears** (many recent Intel laptops lock undervolting in the BIOS). That's a valid
-  result; skip T3.4–T3.9.
+- `locked`: the Advanced tab stays, with the sliders disabled and a hint. On the 16IAX10, turn on **Legion Optimization** in the
+  BIOS (F2 at start), restart, and run the probe again.
 - **Please paste the whole result box** (or the `PROBE UndervoltLock` log line) either way.
 
 ### T3.4 First undervolt (only if unlocked)
@@ -547,3 +539,89 @@ written). Reset all profiles does the same for every mode.
 
 Click Diagnostics and paste the report back. New sections: "Undervolt (Intel OC mailbox via PawnIO, read-only)" (CPU,
 lock probe result and details, per-mode values, crash flag, MSR 0x150 / 0x198) and "GPU tuning profiles".
+
+## Phase 4: automations
+
+Automations live in **Extra → Automations**: one rule plugged in, one on battery. Everything starts as "Don't change",
+except the refresh rate, which shows what the screen's Auto button does. Before you start: quit LLT and the running
+Legion Marshal, then `dotnet build -c Release`.
+
+### T4.1 Start applies the saved curve
+
+1. In Turbo with "Apply" ticked for fans or limits: Quit, start the app again.
+   **Expected:** log lines for Turbo's curve / limits with reason `startup`, each read back as a match.
+2. In a mode with nothing ticked: Quit, start. **Expected:** no fan or limit writes.
+
+### T4.2 Power source rules
+
+1. Performance mode: Plugged in = Turbo, On battery = Silent. GPU mode on battery = Eco (save your work first: apps on the
+   dGPU are affected). Refresh rate: Highest / 60Hz.
+2. Unplug, wait 5 s. **Expected:** log order mode, GPU, screen; the window shows Silent, Eco, 60Hz.
+3. Plug in. **Expected:** Turbo and 165Hz. The GPU stays in Eco unless "Plugged in" has a GPU rule too.
+4. Unplug and plug in within a second. **Expected:** at most one round of changes, for the final state.
+5. Performance mode = Last used on both: pick Balanced on battery, plug in, unplug. **Expected:** Balanced is back.
+6. With the GPU in Ultimate: **expected** no GPU change from the rule.
+
+### T4.3 Games
+
+1. While a game runs, Plugged in = Turbo. Switch to Balanced, start a game Windows knows.
+   **Expected:** log `Game started`, then Turbo. Quit the game: `Game ended`, back to Balanced.
+2. Start it again and pick Silent by hand while playing. **Expected:** Silent stays, also after the game ends.
+3. Unplug while playing. **Expected:** the battery game rule, or the mode from before if there is none.
+4. Note any game that isn't detected, and any other program that is.
+
+### T4.4 Fn+Q with custom profiles
+
+With "Fn+Q also applies custom fans and power limits" ticked and a custom curve on Silent and Turbo:
+
+1. Press Fn+Q once, wait 2 s, repeat. **Expected:** Silent, Balanced, Turbo, Silent. About a second after a press into a
+   custom profile the power LED changes to Custom's colour and the log shows `Fn+Q: firmware ... -> ...`.
+2. Press it three times quickly. **Expected:** one write, for the last mode.
+3. Untick the box. **Expected:** the plain firmware modes, no extra write.
+
+### T4.5 Sleep and monitors
+
+1. In Turbo with a custom curve: sleep for a minute, wake, wait 15 s. **Expected:** log `After resume: ...` with `Rewrite` or
+   `SelectAgain`, curve and limits read back, undervolt verified; the window never drops to Balanced.
+2. Press Fn+Q right after waking. **Expected:** the app ends up showing the mode the firmware is in.
+3. Plug in an external monitor. **Expected:** `Monitors changed: ...`; the panel's Auto rate is restored if Windows changed it.
+4. Change the rate in Windows' display settings. **Expected:** the app follows and doesn't change it back.
+
+### T4.6 Undervolt lock notice (only if it happens again)
+
+If the BIOS lost Legion Optimization: **expected** one tray message, one `UNDERVOLT LOCKED` log line, and a hint in Advanced.
+After turning it on again, restart, start the app and run the lock probe once.
+
+## Phase 5: keyboard lighting
+
+Effect and colour are in the main window under **Laptop Keyboard**, the rest in **Extra → Keyboard**. The keyboard stores six
+profiles (Fn+Space); an effect you pick replaces the one in the current profile. Every write logs a `keyboard.` line.
+
+### T5.1 Start changes nothing
+
+1. Start the app. **Expected:** the light stays as it was, and the window shows the current effect and colour.
+2. Press Fn+Space through all profiles with the window open. **Expected:** the window follows. In profile 6 it shows **Off**.
+   If the window doesn't follow, reopen it and note whether the log has `Fn key event` lines.
+
+### T5.2 Effect, colour, brightness
+
+1. In profile 5 pick **Color** and choose red. **Expected:** the whole keyboard turns red, with no dark zone (look right of
+   the middle, where LLT misses one). Log: `keyboard.effect (profile 5) ... match`.
+2. Breathe, then speed Slow and Fast. Rainbow wave, then both directions.
+3. Drag the brightness slider from 9 to 0 and back.
+4. Fn+Space to profile 6 (off), then pick Static. **Expected:** the app switches to the last lit profile. Profile 6 stays off.
+
+### T5.3 Which effects does this keyboard play?
+
+Try all 12 effects. For Ripple and Typing press some keys; for the Audio effects play music. Note the ones that do nothing.
+
+### T5.4 Off on battery
+
+1. Tick **Keyboard light off on battery**, unplug. **Expected:** the light goes off. Plug in: the same brightness is back.
+2. Unplug and turn the light on with the slider or Fn key. **Expected:** it stays on until you plug in and unplug again.
+3. Unplug (light off) and Quit the app. **Expected:** the light comes back.
+
+### T5.5 Off while asleep
+
+Tick **Keyboard light off while asleep**, sleep for a minute, wake. **Expected:** dark while asleep; the brightness is back within
+a few seconds of waking (log: `Keyboard light (going to sleep)` and `(resume)`).

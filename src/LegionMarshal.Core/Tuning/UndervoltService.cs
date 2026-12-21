@@ -11,8 +11,10 @@ public enum UndervoltAvailability
 {
     NotIntel,
     NoPawnIo,
-    /// <summary>The lock probe said the OC mailbox refuses or ignores offsets. Feature hidden.</summary>
+    /// <summary>The lock probe said the OC mailbox refuses or ignores offsets. The tab stays: a BIOS setting can unlock it.</summary>
     Locked,
+    /// <summary>The probe once said unlocked, but the mailbox refused a write with "OC locked" since this start.</summary>
+    LockedAgain,
     /// <summary>Intel + PawnIO, lock probe not run (or inconclusive): the tab shows, writes are disabled.</summary>
     NotProbed,
     Unlocked,
@@ -20,11 +22,14 @@ public enum UndervoltAvailability
 
 public sealed record UndervoltStatus(UndervoltAvailability Availability, string Message)
 {
-    /// <summary>Show the Advanced tab (hidden when unsupported or locked).</summary>
-    public bool Visible => Availability is UndervoltAvailability.NotProbed or UndervoltAvailability.Unlocked;
+    /// <summary>Show the Advanced tab (hidden only when unsupported; a lock is explained there).</summary>
+    public bool Visible => Availability is not (UndervoltAvailability.NotIntel or UndervoltAvailability.NoPawnIo);
 
     public bool CanApply => Availability == UndervoltAvailability.Unlocked;
 }
+
+/// <summary>The OC mailbox answered a write with status 1: the firmware locks voltage offsets.</summary>
+public sealed class OcLockedException(string message) : InvalidOperationException(message);
 
 public sealed record TuningProbeResult(string Name, string Verdict, string Details);
 
@@ -53,6 +58,15 @@ public sealed class UndervoltService
     private UndervoltTrial? _trial;
     private System.Threading.Timer? _trialTimer;
     private volatile bool _started;
+    private volatile bool _lockedNow;
+    private volatile bool _lastWriteOk = true;
+
+    /// <summary>What to tell the user when the CPU refuses offsets (found on the 16IAX10, 2026-12-13 and 12-21).</summary>
+    public const string LockHint = "The BIOS locks voltage offsets: turn on \"Legion Optimization\" in the BIOS setup, save and restart. " +
+                                   "The BIOS can lose that setting, for example after a full power loss.";
+
+    /// <summary>Raised when a ticked undervolt could not be written because the BIOS locks it. Once per lock, thread-pool thread.</summary>
+    public event EventHandler? LockDetected;
 
     /// <summary>Raised (thread-pool thread) when a trial starts, is confirmed or ends, or values were written.</summary>
     public event EventHandler? StateChanged;
@@ -94,8 +108,9 @@ public sealed class UndervoltService
         var probe = AppConfig.GetString(ProbeKey);
         return probe switch
         {
+            "unlocked" when _lockedNow => new UndervoltStatus(UndervoltAvailability.LockedAgain, $"Undervolt not active. {LockHint} Your values are kept and written again once it is unlocked."),
             "unlocked" => new UndervoltStatus(UndervoltAvailability.Unlocked, "Lock probe: unlocked."),
-            "locked" => new UndervoltStatus(UndervoltAvailability.Locked, "Lock probe: the firmware locks voltage offsets (undervolt protection)."),
+            "locked" => new UndervoltStatus(UndervoltAvailability.Locked, $"Lock probe: locked. {LockHint} Then run the lock probe again."),
             null => new UndervoltStatus(UndervoltAvailability.NotProbed, "Run the lock probe once before the first undervolt (Probes... or the button below)."),
             _ => new UndervoltStatus(UndervoltAvailability.NotProbed, $"Last lock probe: \"{probe}\". Run it again before undervolting."),
         };
@@ -176,7 +191,7 @@ public sealed class UndervoltService
         var target = status.CanApply ? profile.Target : UndervoltValues.Stock;
 
         if (_applied is null && target.IsStock) return true;      // never touched: first launch writes nothing
-        if (_applied == target && !verify) return true;
+        if (_applied == target && _lastWriteOk && !verify) return true;
 
         if (verify && _applied == target)
         {
@@ -236,7 +251,15 @@ public sealed class UndervoltService
             }
             var client = new OcMailboxClient(msr);
             var ok = await WritePlaneAsync(client, VoltagePlane.Core, values.CoreMv).ConfigureAwait(false);
-            ok &= await WritePlaneAsync(client, VoltagePlane.Cache, values.CacheMv).ConfigureAwait(false);
+            if (!_lockedNow) ok &= await WritePlaneAsync(client, VoltagePlane.Cache, values.CacheMv).ConfigureAwait(false);
+            _lastWriteOk = ok;
+            if (_lockedNow)
+            {
+                // Only a BIOS change and a reboot help: stop trying on every mode change and say so once.
+                _applied = null;
+                Logger.WriteLine($"UNDERVOLT LOCKED ({reason}): {values} not written, no further attempts until the next start. {LockHint}");
+                return false;
+            }
             _applied = values;
             return ok;
         }
@@ -244,10 +267,15 @@ public sealed class UndervoltService
         {
             _lock.Release();
             RaiseChanged();
+            if (_lockedNow)
+            {
+                try { LockDetected?.Invoke(this, EventArgs.Empty); }
+                catch (Exception ex) { Logger.Error("Undervolt LockDetected handler", ex); }
+            }
         }
     }
 
-    private static async Task<bool> WritePlaneAsync(OcMailboxClient client, VoltagePlane plane, int mv)
+    private async Task<bool> WritePlaneAsync(OcMailboxClient client, VoltagePlane plane, int mv)
     {
         var target = plane == VoltagePlane.Core ? "uv.core" : "uv.cache";
         try
@@ -257,6 +285,7 @@ public sealed class UndervoltService
                 () =>
                 {
                     var r = client.WriteOffset(plane, mv);
+                    if (r.IsLocked) throw new OcLockedException($"mailbox: {r.Describe()}");
                     if (!r.Ok) throw new InvalidOperationException($"mailbox: {r.Describe()}");
                     return Task.CompletedTask;
                 },
@@ -267,6 +296,11 @@ public sealed class UndervoltService
                 },
                 v => v is { } x && UndervoltSafety.Matches(mv, x)), WriteTimeout).ConfigureAwait(false);
             return read is { } value && UndervoltSafety.Matches(mv, value);
+        }
+        catch (OcLockedException)
+        {
+            _lockedNow = true; // the HW WRITE FAILED line has the details
+            return false;
         }
         catch (Exception ex)
         {
@@ -402,9 +436,14 @@ public sealed class UndervoltService
         if (result.Verdict is "unlocked" or "locked" or "inconclusive")
         {
             AppConfig.Set(ProbeKey, result.Verdict);
+            if (result.Verdict == "unlocked") _lockedNow = false;
             AppConfig.Set(ProbeDetailsKey, result.Details.Replace(Environment.NewLine, " | "));
         }
         RaiseChanged();
+
+        // The probe may just have found that a ticked undervolt can be written (again).
+        if (_started && result.Verdict == "unlocked" && _applied is null && _modes.Current is { } mode)
+            await ApplyAsync(mode, "lock probe: unlocked").ConfigureAwait(false);
         return result;
     }
 

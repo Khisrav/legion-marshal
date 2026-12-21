@@ -162,7 +162,11 @@ sleep handling), UI `Forms/FansForm(.Designer).cs`.
 
 ### Phase 3 — Undervolting / GPU tuning (est. 6–10 h, 2–3 test rounds)
 
-Status: **built 2026-12-12, awaiting your test round** (TESTING.md, Phase 3, T3.1–T3.13). Release build: 0 warnings from
+Status 2026-12-22: **undervolt, power / temperature limits and GPU offsets work** (your report and the log: −70 / −60 mV
+confirmed in Turbo and Silent, GPU +250 / +500 MHz, all limits read back as matching). Not seen in the log yet: core clock
+limit, crash recovery (T3.5), Eco (T3.11). See "Found in the log" below.
+
+Built 2026-12-12. Release build: 0 warnings from
 our projects (2 upstream LLT). Unit tests: 128/128 pass (26 new: OC mailbox encoding incl. intel-undervolt's known
 -100 mV value and every 0..-150 mV round trip, mailbox client and lock-probe verdicts on a fake MSR, crash-flag state
 machine and file, per-mode undervolt / GPU plans in config, DeltaRange capping, clock-limit normalisation). Claude
@@ -193,22 +197,52 @@ bundled signed IntelMSR module), `Undervolt` (values, per-mode profiles, `Underv
 - NVAPI works without admin (the 12-11 non-elevated diagnostics read the DeltaRange); PawnIO needs admin.
 - In Eco the dGPU is not on the bus at all (WMI finds no `VEN_10DE` controller), so `NvidiaGpu.IsActive()` is false, not null.
 
+**Found in the log (12-12 to 12-22), fixed with Phase 4:**
+
+- The OC mailbox is locked until **Legion Optimization** is on in the BIOS. After the battery ran flat in sleep (12-16/17) it
+  was locked again, so every undervolt write from 12-17 to 12-21 was refused without any notice. Probably the BIOS setting
+  was reset (inference). Now: one tray message, a hint in Advanced, no more retries. The tab no longer disappears.
+- The saved fan curve and limits were not applied at app start, so the fan safety guard wasn't running either. Now they are.
+- Fn+Q into a mode with a custom profile didn't apply it. Now it does (`fnq_apply`).
+- The Sensors capability check could time out (6 s) at start. It now asks the EC first.
+- GPU offset read-back failed once with `NVAPI_GPU_NOT_POWERED`. It is now retried once.
+
 ### Phase 4 — Automations (est. 3–4 h, 1–2 test rounds)
+
+Status: **built 2026-12-22, awaiting your test round** (TESTING.md, Phase 4, T4.1–T4.6). 157/157 unit tests pass. Claude
+verified without admin rights only: build, tests, `--diag`, offscreen render. No automation has run on the hardware yet.
+
+Code: `src/LegionMarshal.Core/Automation/` (`AutomationRules` = tested decisions and settings, `AutomationService` = events,
+debounce, order mode → GPU → screen, `GameDetectionService`), UI `Forms/ExtraForm.Automations.cs`.
 
 | Done | Feature | Est. | Notes |
 |:---:|---|---:|---|
-| [ ] | Per power source: profile + GPU mode + refresh rate | 1 h | |
-| [ ] | Optional game profile (start / revert) | 1 h | `GameAutoListener` |
-| [ ] | Re-apply after resume, display change, Fn+Q | 1.5 h | Debounced, read-back |
+| [ ] | Per power source: profile + GPU mode + refresh rate | 1 h | Built. Mode: don't change / last used / fixed. GPU: Eco, Standard, Optimized; Ultimate is never entered or left (restart). Rates sit behind screen Auto. Test: T4.1, T4.2 |
+| [ ] | Optional game profile (start / revert) | 1 h | Built on `GameAutoListener` without its dGPU-process source (that polls NVAPI and keeps the dGPU awake). A mode picked by hand while playing wins. Test: T4.3 |
+| [ ] | Re-apply after resume, display change, Fn+Q | 1.5 h | Built. Resume +11 s, monitors +3 s, Fn+Q +1 s, each with read-back. Leaving a custom profile with Fn+Q means "next mode", because the firmware always goes from Custom to Balance. Test: T4.4, T4.5 |
 
 ### Phase 5 — Keyboard backlight / RGB (est. 6–8 h, 2 test rounds)
 
+Status: **built 2026-12-22, awaiting your test round** (TESTING.md, Phase 5, T5.1–T5.5). 191/191 unit tests pass. Claude
+only read from the keyboard; no effect, brightness or profile has been written yet.
+
+Code: `src/LegionMarshal.Core/Lighting/` (`LightingRules` = tested decisions, `LightingBackends` = Spectrum and 4-zone over
+LLT's controllers, `LightingService`), UI `Forms/MainForm.Keyboard.cs` and `Forms/ExtraForm.Keyboard.cs`.
+
+**Read from the 16IAX10 keyboard (2026-12-22, read-only):**
+
+- 24 zones, codes 01–18 hex. LLT's zone picker misses zone 15.
+- An effect read can return the answer for the profile asked before. Reads repeat until the right profile answers.
+- Profiles: 1 rainbow wave, 2 breathe, 3 audio bounce, 4 color cycle, 5 static `158DDD`, 6 empty. Profile 6 is taken as the
+  "off" step of Fn+Space, so picking an effect there switches to the last lit profile first (default 5).
+- The "current colours" report follows the last profile asked for, not the lights. It isn't used.
+
 | Done | Feature | Est. | Notes |
 |:---:|---|---:|---|
-| [ ] | Detect white / 4-zone / Spectrum | 1 h | |
-| [ ] | Aura-style section: mode, colour, speed, brightness | 3 h | |
-| [ ] | Spectrum basic effects | 2 h | Per-key editor out of scope |
-| [ ] | Off on battery / off on sleep | 1 h | |
+| [ ] | Detect white / 4-zone / Spectrum | 1 h | Built. Spectrum detection seen on the 16IAX10. White keyboards keep the Extra toggle. 4-zone can't be tested here |
+| [ ] | Aura-style section: mode, colour, speed, brightness | 3 h | Built. Effect and colour in the main window, the rest in Extra. Each write is read back. Test: T5.1, T5.2 |
+| [ ] | Spectrum basic effects | 2 h | Built: 12 effects. Per-key editor and screen sync (Aurora) out of scope. Which ones this 24-zone keyboard plays is open. Test: T5.3 |
+| [ ] | Off on battery / off on sleep | 1 h | Built for RGB keyboards, both off by default. The brightness taken away is kept in config.json, so a crash can't leave the keyboard dark. Test: T5.4, T5.5 |
 
 ## 5. Open probes (Fans + Power window → Probes...; results also in the diagnostics report, go into this file)
 
@@ -216,7 +250,7 @@ bundled signed IntelMSR module), `Undervolt` (values, per-mode profiles, `Underv
 |:---:|---|---|
 | [x] | Supported power modes / Fn+Q cycle / `GodModeFnQSwitchable` | 2026-12-11 log: Fn+Q cycles Silent → Balanced → Turbo → Extreme (Custom reached via the app); Extreme supported |
 | [x] | A: EC keeps our table outside Custom (higher curve only) | **ignored** (2026-12-11 17:42, Balance): fans stayed at 0 RPM with a level-6 table. Curves on firmware modes need virtual profiles (B) |
-| [ ] | Fan level 0: rejected / clamped / stops | First run "clamped" is unreliable (16 s, faster fan of the two, PCH sensor not understood yet); you report 0 RPM works up to 65 °C. Probe now watches each fan for 40 s: re-run |
+| [x] | Fan level 0: rejected / clamped / stops | **clamped** in the 2026-12-12 re-run: both fans stayed at 1700 RPM for 40 s (CPU 48 °C, chipset 40 °C). You reported 0 RPM up to 65 °C, so the EC may stop them only under other conditions |
 | [x] | FSID 1/2: per-fan tables | **no effect** for FSID 1 and 2 (2026-12-11 17:41): one table for both fans (F3, D4 linked charts stay) |
-| [ ] | Intel OC mailbox: per-plane read, 0 mV write + read-back, −10 mV VID check | |
+| [x] | Intel OC mailbox: per-plane read, 0 mV write + read-back, −10 mV VID check | **locked** 2026-12-12, **unlocked** 2026-12-13 after turning on Legion Optimization in the BIOS |
 | [x] | NVAPI `DeltaRange` on RTX 5070 Laptop | 2026-12-11 17:30 diagnostics (driver 616.56, non-elevated): **P0 Graphics −1000..+1000 MHz, P0 Memory −1000..+3000 MHz**, editable; P0 Video and all other P-states 0..0, not editable. The GPU tab offers core −250..+250, memory −500..+500 (G-Helper caps). Re-check with Probes... → NVIDIA ranges (T3.10) |

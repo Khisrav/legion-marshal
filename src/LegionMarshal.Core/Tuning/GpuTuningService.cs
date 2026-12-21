@@ -8,6 +8,7 @@ using LegionMarshal.Core.Services;
 using LegionMarshal.Core.Util;
 using NvAPIWrapper.GPU;
 using NvAPIWrapper.Native;
+using NvAPIWrapper.Native.Exceptions;
 using NvAPIWrapper.Native.GPU;
 using NvAPIWrapper.Native.GPU.Structures;
 
@@ -202,10 +203,19 @@ public sealed class GpuTuningService
                     GPUApi.SetPerformanceStates20(gpu.Handle, new PerformanceStates20InfoV1([state], (uint)clocks.Length, 0));
                     return Task.CompletedTask;
                 },
-                () =>
+                async () =>
                 {
-                    var (core, memory) = ReadOffsets(gpu);
-                    return Task.FromResult($"core {core} MHz, memory {memory} MHz");
+                    (int core, int memory) read;
+                    try
+                    {
+                        read = ReadOffsets(gpu);
+                    }
+                    catch (NVIDIAApiException) // NVAPI_GPU_NOT_POWERED while the dGPU wakes up (seen 2026-12-17)
+                    {
+                        await Task.Delay(1500).ConfigureAwait(false);
+                        read = ReadOffsets(gpu);
+                    }
+                    return $"core {read.core} MHz, memory {read.memory} MHz";
                 },
                 r => r == $"core {target.CoreMhz} MHz, memory {target.MemoryMhz} MHz"), NvTimeout).ConfigureAwait(false);
             return read == $"core {target.CoreMhz} MHz, memory {target.MemoryMhz} MHz";

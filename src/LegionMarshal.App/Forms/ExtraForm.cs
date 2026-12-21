@@ -3,6 +3,7 @@ using LegionMarshal.App.UI;
 using LegionMarshal.Core;
 using LegionMarshal.Core.Boot;
 using LegionMarshal.Core.Hardware;
+using LegionMarshal.Core.Lighting;
 using LegionMarshal.Core.Logging;
 using LegionMarshal.Core.Services;
 
@@ -10,7 +11,8 @@ namespace LegionMarshal.App.Forms
 {
     /// <summary>
     /// Extra settings: the device toggles the machine supports (Fn Lock, Windows key, touchpad, Always-On USB,
-    /// Instant Boot, Flip to Start, white keyboard backlight) plus app options. Opens left of the main window.
+    /// Instant Boot, Flip to Start, white keyboard backlight), the automations (ExtraForm.Automations.cs) and app
+    /// options. Opens left of the main window.
     /// Every toggle reads its state when the window opens and writes only when the user changes it.
     /// </summary>
     public sealed partial class ExtraForm : RForm
@@ -61,11 +63,8 @@ namespace LegionMarshal.App.Forms
                 await SliderChangedAsync();
             };
 
-            checkAutoMode.CheckedChanged += (_, _) =>
-            {
-                if (_loading || PreviewMode) return;
-                CoreHost.PowerModes.SetAutoSwitch(checkAutoMode.Checked);
-            };
+            InitAutomationEvents();
+            InitKeyboardEvents();
             checkAllowBattery.CheckedChanged += (_, _) =>
             {
                 if (_loading || PreviewMode) return;
@@ -77,10 +76,11 @@ namespace LegionMarshal.App.Forms
                 Core.Config.AppConfig.Set(ConfigKeys.AutoHide, checkAutoHide.Checked);
                 Logger.WriteLine($"Hide window on focus loss: {checkAutoHide.Checked}");
             };
-            toolTip.SetToolTip(checkAutoHide, "G-Helper behaviour: clicking another window hides Legion Marshal. Off: it stays open until you close it or click the tray icon.");
+            InitOpenKey();
 
-            toolTip.SetToolTip(checkAutoMode,
-                "Remembers the last mode you pick on AC and on battery, and switches to it when you plug in or unplug.");
+            toolTip.SetToolTip(checkAutoHide,"G-Helper behaviour: clicking another window hides Legion Marshal. Off: it stays open until you close it or click the tray icon.");
+
+
             toolTip.SetToolTip(checkAllowBattery,
                 "Lenovo Legion Toolkit blocks these modes on battery by default; the firmware itself allows them.");
             toolTip.SetToolTip(comboUsb, "Keep USB ports powered while the laptop sleeps or is off (charge a phone).");
@@ -116,10 +116,13 @@ namespace LegionMarshal.App.Forms
             checkWinKey.Visible = winKey;
             checkTouchpad.Visible = touchpad;
             checkBacklight.Visible = oneLevel;
-            sliderBacklight.Visible = multiLevel;
+            sliderBacklight.Visible = multiLevel || rgb;
+            panelKbSpeed.Visible = panelKbChecks.Visible = rgb;
+            panelKbDirection.Visible = rgb;
+            panelKbProfile.Visible = snap.Has(Capability.SpectrumKeyboard);
             var keyboardRows = fnLock || winKey || touchpad || oneLevel;
             panelKeyboard.Visible = keyboardRows;
-            panelKeyboardHeader.Visible = keyboardRows || multiLevel;
+            panelKeyboardHeader.Visible = keyboardRows || multiLevel || rgb;
 
             var usb = snap.Has(Capability.AlwaysOnUsb);
             var instantBoot = snap.Has(Capability.InstantBoot);
@@ -130,7 +133,12 @@ namespace LegionMarshal.App.Forms
             panelPowerHeader.Visible = usb || instantBoot || flip;
 
             var modes = snap.Has(Capability.PowerMode);
-            checkAllowBattery.Visible = checkAutoMode.Visible = modes;
+            checkAllowBattery.Visible = modes;
+            panelAutoMode.Visible = panelAutoGame.Visible = modes;
+            checkFnQ.Visible = panelAutoChecks.Visible = snap.Has(Capability.CustomMode);
+            panelAutoGpu.Visible = snap.Has(Capability.GpuMode);
+            panelAutoScreen.Visible = snap.Has(Capability.RefreshRate);
+            panelAutoHeader.Visible = modes || snap.HasAny(Capability.GpuMode, Capability.RefreshRate);
             panelSettings.Visible = panelSettingsHeader.Visible = true; // the window option is always there
 
             ResumeLayout(true);
@@ -160,9 +168,16 @@ namespace LegionMarshal.App.Forms
             _loading = true;
             try
             {
-                checkAutoMode.Checked = CoreHost.PowerModes.AutoSwitch;
                 checkAllowBattery.Checked = CoreHost.PowerModes.AllowAllModesOnBattery;
                 checkAutoHide.Checked = Core.Config.AppConfig.Is(ConfigKeys.AutoHide);
+                ShowAutomations((await CoreHost.Screen.GetAsync(withOverdrive: false)).AvailableHz, _main.AvailableModes, _main.AvailableGpuModes, CoreHost.Screen.Auto);
+                ShowOpenKey();
+                if (_main.Capabilities.HasAny(Capability.SpectrumKeyboard, Capability.RgbKeyboard))
+                {
+                    await CoreHost.Lighting.DetectAsync();
+                    await CoreHost.Lighting.GetAsync();
+                    ShowLighting();
+                }
 
                 foreach (var (id, check) in _checks.Where(kv => kv.Value.Visible))
                 {
@@ -309,8 +324,9 @@ namespace LegionMarshal.App.Forms
             comboInstantBoot.Items.AddRange(["Off", "AC adapter", "USB-C PD", "AC adapter + USB-C PD"]);
             comboInstantBoot.SelectedIndex = 0;
             checkFlipToStart.Checked = true;
-            checkAutoMode.Checked = false;
             checkAllowBattery.Checked = false;
+            ShowLighting(LightingKind.SpectrumZones, MainForm.PreviewLighting);
+            ShowAutomations([60, 75, 100, 120, 165], Enum.GetValues<PerformanceMode>(), Enum.GetValues<GpuMode>(), screenAuto: true);
             _loading = false;
         }
     }

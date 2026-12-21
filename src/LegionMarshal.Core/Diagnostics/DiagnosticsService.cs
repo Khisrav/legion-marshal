@@ -44,7 +44,9 @@ public sealed class DiagnosticsService(
     TogglesService toggles,
     Fans.FanControlService fans,
     Tuning.UndervoltService undervolt,
-    Tuning.GpuTuningService gpuTuning)
+    Tuning.GpuTuningService gpuTuning,
+    Automation.AutomationService automations,
+    Lighting.LightingService lighting)
 {
     private static readonly TimeSpan SectionTimeout = TimeSpan.FromSeconds(20);
 
@@ -69,6 +71,7 @@ public sealed class DiagnosticsService(
         await Section(sb, "Capabilities (what the UI shows)", CapabilitySection).ConfigureAwait(false);
         await Section(sb, "Current state (read-only)", StateSection).ConfigureAwait(false);
         await Section(sb, "Main window state (Legion Marshal services, read-only)", ServicesSection).ConfigureAwait(false);
+        await Section(sb, "Automations", part => { part.Append(automations.DiagnosticsText()); return Task.CompletedTask; }).ConfigureAwait(false);
         await Section(sb, "Fans + Power profiles, probes, safety guard", FansSection).ConfigureAwait(false);
         await Section(sb, "Power limits: LENOVO_CAPABILITY_DATA_01", PowerLimitSection).ConfigureAwait(false);
         await Section(sb, "God Mode defaults (LLT)", GodModeSection).ConfigureAwait(false);
@@ -209,7 +212,7 @@ public sealed class DiagnosticsService(
         var mode = await powerModes.GetAsync().ConfigureAwait(false);
         var modes = await powerModes.GetAvailableAsync().ConfigureAwait(false);
         sb.AppendLine($"Performance mode: {mode?.ToString() ?? "<unreadable>"}   (buttons: {string.Join(", ", modes)})");
-        sb.AppendLine($"  Auto-switch on AC/battery: {powerModes.AutoSwitch}, remembered AC={powerModes.RememberedFor(true)?.ToString() ?? "-"}, battery={powerModes.RememberedFor(false)?.ToString() ?? "-"}");
+
         sb.AppendLine($"  Allow Turbo/Extreme/Custom on battery: {powerModes.AllowAllModesOnBattery}");
 
         var gpu = await gpuModes.GetAsync().ConfigureAwait(false);
@@ -424,7 +427,7 @@ public sealed class DiagnosticsService(
         return Task.CompletedTask;
     }
 
-    private static Task KeyboardSection(StringBuilder sb)
+    private async Task KeyboardSection(StringBuilder sb)
     {
         using var searcher = new ManagementObjectSearcher("root\\CIMV2",
             "SELECT DeviceID, Name FROM Win32_PnPEntity WHERE DeviceID LIKE 'HID\\\\VID_048D%'");
@@ -435,7 +438,30 @@ public sealed class DiagnosticsService(
             .OrderBy(s => s);
         foreach (var id in ids)
             sb.AppendLine($"ITE device: {id}");
-        return Task.CompletedTask;
+
+        sb.Append(await lighting.DiagnosticsTextAsync().ConfigureAwait(false));
+
+        // Only LLT's "get" requests: no effect, brightness or profile is changed.
+        var spectrum = IoCContainer.Resolve<LenovoLegionToolkit.Lib.Controllers.SpectrumKeyboardBacklightController>();
+        if (!await spectrum.IsSupportedAsync().ConfigureAwait(false)) return;
+        await Line(sb, "Layout", async () =>
+        {
+            var (layout, keyboard, keys) = await spectrum.GetKeyboardLayoutAsync().ConfigureAwait(false);
+            return $"{layout}, {keyboard}, {keys.Count} light codes: {string.Join(" ", keys.Order().Select(k => k.ToString("X2")))}";
+        }).ConfigureAwait(false);
+
+        // The current profile last: the keyboard's colour report follows the last profile asked for.
+        var current = lighting.Last?.Profile ?? 6;
+        foreach (var profile in Enumerable.Range(1, 6).OrderBy(p => p == current))
+        {
+            await Line(sb, $"Profile {profile}", async () =>
+            {
+                var effects = await Lighting.SpectrumBackend.ReadEffectsAsync(spectrum, profile).ConfigureAwait(false);
+                return (effects.Length == 0 ? "no effects" : string.Join(" | ", effects.Select(e =>
+                    $"{e.Type} speed={e.Speed} dir={e.Direction}/{e.ClockwiseDirection} colors=[{string.Join(" ", e.Colors.Select(c => $"{c.R:X2}{c.G:X2}{c.B:X2}"))}] keys={e.Keys.Length}")));
+            }).ConfigureAwait(false);
+        }
+
     }
 
     private async Task ConflictSection(StringBuilder sb)

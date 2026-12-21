@@ -7,8 +7,8 @@ A lightweight tray utility for Lenovo Legion laptops. It looks and behaves like
 > **Not affiliated with Lenovo.** Legion Marshal is an independent community project. It is not
 > endorsed or supported by Lenovo. "Lenovo" and "Legion" are trademarks of Lenovo.
 
-**Status: Phase 3 (undervolt / GPU tuning) built, awaiting test on the laptop.** Phase 1 (modes, GPU, screen,
-battery, Extra toggles) has had a first test round; Phase 2 (Fans + Power) is in its second round. See [PLAN.md](PLAN.md)
+**Status: Phases 4 (automations) and 5 (keyboard lighting) built, awaiting test on the laptop.** Undervolt, power / temperature limits and GPU
+offsets (Phases 2 and 3) work on the test device. See [PLAN.md](PLAN.md)
 for the roadmap and [TESTING.md](TESTING.md) for test steps.
 
 Primary test device: Legion Pro 5 16IAX10 (Core Ultra 7 255HX, RTX 5070 Laptop). Other Legion,
@@ -27,7 +27,7 @@ doesn't support is hidden.
 | Diagnostics report (menu, footer button, `--diag`) | Phase 0 |
 | Performance modes Silent / Balanced / Turbo / Custom (+ Extreme where the firmware has it), synced with Fn+Q | Phase 1 |
 | Tray menu with performance and GPU modes (G-Helper style) | Phase 1 |
-| Optional: switch performance mode with the power source (remembers one mode for AC, one for battery) | Phase 1 |
+
 | GPU modes Eco / Standard / Optimized / Ultimate, restart prompt for Ultimate | Phase 1 |
 | Screen: Auto (max on AC, 60 Hz on battery) / 60 Hz / max Hz, Overdrive | Phase 1 |
 | Battery: Conservation / Normal / Rapid Charge slider, charge rate in W | Phase 1 |
@@ -44,8 +44,10 @@ doesn't support is hidden.
 | Intel CPU undervolt per mode, core + cache 0 to -150 mV (PawnIO IntelMSR, OC mailbox 0x150), with a lock probe | Phase 3 |
 | Undervolt safety: new values persistent only after 30 s without a crash, crash flag resets to stock on the next start, Reset to stock, re-apply + verify after resume / mode / AC change | Phase 3 |
 | AMD Curve Optimizer | Not implemented (documented stub; hidden) |
-| Automations (AC/battery, games, resume) | Phase 4 |
-| Keyboard backlight / RGB | Phase 5 |
+| Automations (Extra window): performance mode, GPU mode and refresh rate per power source; a mode while a game runs | Phase 4 |
+| Custom fans and limits re-applied at start, after sleep and after Fn+Q | Phase 4 |
+| Shortcut to open the window from anywhere (Ctrl+Shift+F12, change it in Extra → Other; an Fn key works if the firmware reports it) | Phase 5 |
+| Keyboard lighting (Spectrum and 4-zone RGB): effect, colour, speed, direction, brightness, profile; light off on battery or while asleep. 4-zone is untested | Phase 5 |
 
 ## Requirements
 
@@ -53,6 +55,7 @@ doesn't support is hidden.
 - Administrator rights: the app asks for elevation at start. Lenovo's WMI methods, the autostart
   task and PawnIO all need it.
 - [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) (or the SDK to build)
+- For undervolting on the 16IAX10: **Legion Optimization** turned on in the BIOS. Without it the CPU refuses voltage offsets.
 - [PawnIO](https://pawnio.eu) for Intel undervolting (Phase 3). The signed IntelMSR module is bundled (from
   PawnIO.Modules, the copy G-Helper ships); the driver itself must be installed. Never WinRing0.
 - Quit Lenovo Legion Toolkit while using Legion Marshal: both drive the same firmware interface.
@@ -76,11 +79,11 @@ Command-line options:
 
 ## Files
 
-Everything lives in `%AppData%\LegionMarshal`:
+Everything lives in `%AppData%\LegionMarshal` (or the folder in the `LEGIONMARSHAL_DATA` environment variable, for development):
 
 | Path | Contents |
 |---|---|
-| `config.json` | Settings (one JSON file, per-profile keys like `pl1_turbo`). Phase 1 keys: `auto_mode_switch`, `mode_ac`, `mode_battery`, `allow_all_modes_on_battery`, `screen_auto` (all off/absent by default). Phase 2 keys per mode: `fan_curve_<mode>`, `fan_apply_<mode>`, `power_apply_<mode>`, `pl1_<mode>` etc., `native_<mode>`; `probe_*` results, `guard_cpu` / `guard_gpu` (default 95 / 85), `virtual_profile`. Phase 3 keys per mode: `gpu_core_<mode>`, `gpu_memory_<mode>`, `gpu_clock_limit_<mode>`, `gpu_apply_<mode>`, `uv_core_<mode>`, `uv_cache_<mode>`, `uv_apply_<mode>`, `uv_ok_<mode>` (last value that ran 30 s without a crash); `probe_uv_lock`, `probe_nv_range`; optional caps `min_gpu_core` / `max_gpu_core` (default -250 / 250), `min_gpu_memory` / `max_gpu_memory` (-500 / 500), `min_gpu_clock` (400) |
+| `config.json` | Settings (one JSON file, per-profile keys like `pl1_turbo`). Phase 1 keys: `auto_mode_switch`, `mode_ac`, `mode_battery`, `allow_all_modes_on_battery`, `screen_auto` (all off/absent by default). Phase 2 keys per mode: `fan_curve_<mode>`, `fan_apply_<mode>`, `power_apply_<mode>`, `pl1_<mode>` etc., `native_<mode>`; `probe_*` results, `guard_cpu` / `guard_gpu` (default 95 / 85), `virtual_profile`. Phase 3 keys per mode: `gpu_core_<mode>`, `gpu_memory_<mode>`, `gpu_clock_limit_<mode>`, `gpu_apply_<mode>`, `uv_core_<mode>`, `uv_cache_<mode>`, `uv_apply_<mode>`, `uv_ok_<mode>` (last value that ran 30 s without a crash); `probe_uv_lock`, `probe_nv_range`; optional caps `min_gpu_core` / `max_gpu_core` (default -250 / 250), `min_gpu_memory` / `max_gpu_memory` (-500 / 500), `min_gpu_clock` (400). Phase 4 keys, each with `_ac` and `_battery`: `auto_mode` (`none`, `last` or a mode), `auto_gpu` (`none`, `eco`, `standard`, `optimized`), `auto_screen` (`none`, `max`, `low` or Hz; used while `screen_auto` is 1), `game_mode`; `fnq_apply` (default 1). Phase 5 keys: `kb_off_battery`, `kb_off_sleep` (default 0), `kb_color` (last colour), `kb_lit_profile`, `kb_saved_brightness` (only while the light is held off). Shortcut: `open_hotkey` (e.g. `Ctrl+Alt+L`), `open_key` (Fn key code) |
 | `undervolt-trial.txt` | Crash flag: exists only during the 30 s after a new undervolt is written. Found at start = the last run crashed: stock voltages, Apply unticked |
 | `log.txt` | Log, G-Helper style. Every hardware write logs the value written and read back |
 | `diag\diag_*.txt` | Diagnostics reports |

@@ -11,6 +11,7 @@ using LenovoLegionToolkit.Lib.Features.InstantBoot;
 using LenovoLegionToolkit.Lib.Features.OverDrive;
 using LenovoLegionToolkit.Lib.Features.WhiteKeyboardBacklight;
 using LenovoLegionToolkit.Lib.System;
+using LenovoLegionToolkit.Lib.System.Management;
 using LenovoLegionToolkit.Lib.Utils;
 
 namespace LegionMarshal.Core.Hardware;
@@ -53,7 +54,7 @@ public sealed class CapabilityService
             [Capability.OneLevelWhiteKeyboardBacklight] = () => IoCContainer.Resolve<OneLevelWhiteKeyboardBacklightFeature>().IsSupportedAsync(),
             [Capability.RgbKeyboard] = () => IoCContainer.Resolve<RGBKeyboardBacklightController>().IsSupportedAsync(),
             [Capability.SpectrumKeyboard] = () => IoCContainer.Resolve<SpectrumKeyboardBacklightController>().IsSupportedAsync(),
-            [Capability.Sensors] = () => IoCContainer.Resolve<SensorsController>().IsSupportedAsync(),
+            [Capability.Sensors] = HasSensorsAsync,
             [Capability.NvidiaGpu] = () => Task.FromResult(HasNvidiaGpu()),
             [Capability.PawnIO] = () => Task.FromResult(PawnIOHelper.IsPawnIOInstalled()),
         };
@@ -112,6 +113,11 @@ public sealed class CapabilityService
 
         return (device, mi);
     }
+
+    /// <summary>The EC answers at once; LLT's own check also queries the dGPU and ran into the 6 s limit at logon.</summary>
+    private static async Task<bool> HasSensorsAsync() =>
+        await WMI.LenovoOtherMethod.GetFeatureValueAsync(CapabilityID.CpuCurrentTemperature).ConfigureAwait(false) > 0
+        || await IoCContainer.Resolve<SensorsController>().IsSupportedAsync().ConfigureAwait(false);
 
     internal static bool HasNvidiaGpu() => NvidiaGpu.GetGpu() is not null;
 }

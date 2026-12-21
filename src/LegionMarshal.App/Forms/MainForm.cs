@@ -4,6 +4,7 @@ using LegionMarshal.App.UI;
 using LegionMarshal.Core;
 using LegionMarshal.Core.Boot;
 using LegionMarshal.Core.Hardware;
+using LegionMarshal.Core.Lighting;
 using LegionMarshal.Core.Config;
 using LegionMarshal.Core.Logging;
 using LegionMarshal.Core.Services;
@@ -47,6 +48,9 @@ namespace LegionMarshal.App.Forms
 
         /// <summary>--render-ui: show a fixed sample state, never touch the hardware.</summary>
         public bool PreviewMode { get; set; }
+
+        /// <summary>Set by TrayContext; the Extra window changes it. Null in --render-ui.</summary>
+        internal GlobalHotkey? Hotkey { get; set; }
 
         public CapabilitySnapshot Capabilities => _caps;
         public PerformanceMode? CurrentMode { get; private set; }
@@ -112,7 +116,7 @@ namespace LegionMarshal.App.Forms
             button60Hz.Click += async (_, _) => await ScreenClickAsync(() => CoreHost.Screen.SetRefreshAsync(_screen?.LowHz ?? 60));
             button120Hz.Click += async (_, _) => await ScreenClickAsync(() => CoreHost.Screen.SetRefreshAsync(_screen?.MaxHz ?? 60));
             buttonOverdrive.Click += async (_, _) => await ScreenClickAsync(() => CoreHost.Screen.SetOverdriveAsync(_screen?.Overdrive != true));
-            buttonScreenAuto.MouseEnter += (_, _) => labelTipScreen.Text = "Max refresh rate on AC, 60Hz on battery";
+            buttonScreenAuto.MouseEnter += (_, _) => labelTipScreen.Text = "One rate plugged in, one on battery (Extra)";
             button60Hz.MouseEnter += (_, _) => labelTipScreen.Text = "60Hz: saves battery";
             button120Hz.MouseEnter += (_, _) => labelTipScreen.Text = "Highest refresh rate of the panel";
             buttonOverdrive.MouseEnter += (_, _) => labelTipScreen.Text = "Overdrive: faster pixel response, may add ghosting";
@@ -126,6 +130,7 @@ namespace LegionMarshal.App.Forms
                 await SetBatteryAsync(ModeMapping.FromSlider(sliderBattery.Value));
             };
 
+            InitKeyboardEvents();
             buttonFnLock.Click += async (_, _) => await ToggleFnLockAsync();
             buttonKeyboard.Click += (_, _) => ToggleExtra();
             buttonTopmost.Click += (_, _) => SetTopmost(!AppConfig.Is(ConfigKeys.Topmost));
@@ -163,12 +168,9 @@ namespace LegionMarshal.App.Forms
             Show(snap.HasAny(Capability.RefreshRate, Capability.OverDrive), panelScreen);
             FitColumns(tableScreen);
 
-            // Keyboard lighting controls arrive in Phase 5; until then only Extra and FN-Lock are shown.
-            Show(false, comboKeyboard, buttonKeyboardColor);
+            Show(snap.HasAny(Capability.SpectrumKeyboard, Capability.RgbKeyboard), comboKeyboard, buttonKeyboardColor);
             Show(snap.Has(Capability.FnLock), buttonFnLock);
-            labelBacklight.Text = snap.Has(Capability.SpectrumKeyboard) ? "Spectrum per-key RGB keyboard detected (lighting: Phase 5)"
-                : snap.Has(Capability.RgbKeyboard) ? "4-zone RGB keyboard detected (lighting: Phase 5)"
-                : snap.HasAny(Capability.WhiteKeyboardBacklight, Capability.OneLevelWhiteKeyboardBacklight) ? "White backlight: brightness in Extra"
+            labelBacklight.Text = snap.HasAny(Capability.WhiteKeyboardBacklight, Capability.OneLevelWhiteKeyboardBacklight) ? "White backlight: brightness in Extra"
                 : "";
             FitColumns(tableLayoutKeyboard);
 
@@ -222,6 +224,13 @@ namespace LegionMarshal.App.Forms
                 StateChanged?.Invoke(this, EventArgs.Empty);
             });
             CoreHost.Screen.Changed += (_, _) => OnUi(async () => await RefreshScreenAsync());
+            CoreHost.GpuModes.ModeWritten += (_, mode) => OnUi(() =>
+            {
+                if (_busyGpu) return; // a click updates the window itself
+                VisualiseGpu(mode);
+                StateChanged?.Invoke(this, EventArgs.Empty);
+            });
+            CoreHost.Lighting.Changed += (_, _) => OnUi(ShowLighting);
             CoreHost.PowerSource.Changed += (_, _) => OnUi(async () =>
             {
                 if (Visible) await PollSensorsAsync();
@@ -250,6 +259,13 @@ namespace LegionMarshal.App.Forms
                 }
 
                 if (_caps.HasAny(Capability.RefreshRate, Capability.OverDrive)) await RefreshScreenAsync();
+
+                if (_caps.HasAny(Capability.SpectrumKeyboard, Capability.RgbKeyboard))
+                {
+                    await CoreHost.Lighting.DetectAsync();
+                    await CoreHost.Lighting.GetAsync();
+                    ShowLighting();
+                }
 
                 if (_caps.Has(Capability.BatteryMode) && !_busyBattery && !_batteryDebounce.Enabled)
                 {
@@ -555,6 +571,7 @@ namespace LegionMarshal.App.Forms
         public void ReapplyAccents()
         {
             if (_fnLock is { } on) VisualiseFnLock(on);
+            if (CoreHost.IsInitialized && !PreviewMode) ShowLighting();
             VisualiseTopmost();
         }
 
@@ -720,6 +737,7 @@ namespace LegionMarshal.App.Forms
             VisualiseScreen(new ScreenState(165, [60, 165], Auto: true, Overdrive: false));
             VisualiseBattery(BatteryChargeMode.Normal);
             VisualiseFnLock(true);
+            ShowLighting(LightingKind.SpectrumZones, PreviewLighting, blanked: false);
             ShowSensors(new SensorReading(52, 45, 2300, 2100, null, new BatteryStatus(87, -18.4, false), PchTempC: 46));
         }
 
@@ -776,7 +794,7 @@ namespace LegionMarshal.App.Forms
         }
 
         /// <summary>Runs on the UI thread; services raise their events on thread-pool threads.</summary>
-        private void OnUi(Action action)
+        internal void OnUi(Action action)
         {
             if (IsDisposed || !IsHandleCreated) return;
             try
@@ -809,6 +827,25 @@ namespace LegionMarshal.App.Forms
             if (Environment.TickCount64 - _lastAutoHide < 300) return;
 
             ShowDocked();
+        }
+
+        /// <summary>Open key / hotkey: hide if the app has focus, otherwise show it above the other windows.</summary>
+        public void ToggleFromKey()
+        {
+            if (Visible && (ContainsFocus || OwnedForms.Any(f => f.ContainsFocus)))
+            {
+                HideAll();
+                return;
+            }
+
+            ShowDocked();
+            // Windows can refuse focus to a background app (a firmware key is not keyboard input to us):
+            // a short TopMost flip still raises the window.
+            if (!TopMost)
+            {
+                TopMost = true;
+                TopMost = false;
+            }
         }
 
         public void ShowDocked()
