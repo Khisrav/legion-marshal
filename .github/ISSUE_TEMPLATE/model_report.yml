@@ -1,0 +1,23 @@
+name: Model report
+description: Tell us what works on your Legion, LOQ or IdeaPad Gaming laptop
+title: "Model: "
+labels: [model]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Laptop model
+      placeholder: Legion 5 15IAX10
+    validations:
+      required: true
+  - type: textarea
+    id: works
+    attributes:
+      label: What works, what doesn't, what is missing?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics report
+      description: Click Diagnostics in the main window and attach the report. Read it first and remove anything you don't want to be public.

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Legion Marshal: fan and power control for Lenovo Legion</title>
+<meta name="description" content="Free, lightweight app for Lenovo Legion laptops on Windows. Set fan curves, power limits, undervolt, GPU mode and keyboard lighting. No telemetry.">
+<link rel="canonical" href="https://legion-marshal.github.io/">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="theme-color" content="#202020">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Legion Marshal">
+<meta property="og:title" content="Legion Marshal: fan and power control for Lenovo Legion">
+<meta property="og:description" content="Free, lightweight app for Lenovo Legion laptops on Windows. Set fan curves, power limits, undervolt, GPU mode and keyboard lighting. No telemetry.">
+<meta property="og:url" content="https://legion-marshal.github.io/">
+<meta property="og:image" content="https://legion-marshal.github.io/img/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Legion Marshal, fan, power and GPU control for Lenovo Legion">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/img/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://legion-marshal.github.io/#app",
+   "name": "Legion Marshal",
+   "url": "https://legion-marshal.github.io/",
+   "description": "Free, open source fan, power, GPU and keyboard control for Lenovo Legion laptops on Windows.",
+   "applicationCategory": "UtilitiesApplication",
+   "operatingSystem": "Windows 11, Windows 10 (64-bit)",
+   "softwareVersion": "0.2.0",
+   "downloadUrl": "https://github.com/Khisrav/legion-marshal/releases/latest",
+   "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+   "isAccessibleForFree": true,
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "image": "https://legion-marshal.github.io/img/social-card.png",
+   "screenshot": "https://legion-marshal.github.io/img/legion-marshal-main-window.png",
+   "sameAs": "https://github.com/Khisrav/legion-marshal"
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Is Legion Marshal free?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. It is free and open source under the GNU GPL v3. The full source code is on GitHub."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which laptops does it support?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "It is developed and tested on the Legion Pro 5 16IAX10 (Core Ultra 7 255HX, RTX 5070). Other Legion, LOQ and IdeaPad Gaming models may work, because the hardware library underneath supports many of them. Anything your model doesn't report as supported stays hidden."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I use it together with Lenovo Vantage or Lenovo Legion Toolkit?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Quit Lenovo Legion Toolkit first, because both apps control the same firmware. Legion Marshal also detects Lenovo Vantage, Legion Space and Legion Zone, and can disable them and turn them back on."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does it collect any data?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. There is no telemetry, no account and no network access. Settings and logs stay in a folder on your laptop."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can it damage my laptop?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Power limits stay within the ranges the firmware reports, and a safety guard runs the fans at full speed if a slow curve lets the laptop get hot. Undervolting and overclocking can still cause crashes and lost data. You use them at your own risk."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does it work on Linux?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. It needs Windows, because it uses Lenovo's Windows firmware interface."
+     }
+    }
+   ]
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://legion-marshal.github.io/",
+   "url": "https://legion-marshal.github.io/",
+   "name": "Legion Marshal: fan and power control for Lenovo Legion",
+   "description": "Free, lightweight app for Lenovo Legion laptops on Windows. Set fan curves, power limits, undervolt, GPU mode and keyboard lighting. No telemetry.",
+   "inLanguage": "en",
+   "dateModified": "2026-12-23",
+   "isPartOf": {
+    "@id": "https://legion-marshal.github.io/#site"
+   },
+   "about": {
+    "@id": "https://legion-marshal.github.io/#app"
+   }
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://legion-marshal.github.io/#site",
+   "url": "https://legion-marshal.github.io/",
+   "name": "Legion Marshal",
+   "inLanguage": "en"
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="in">
+  <a class="brand" href="/"><img src="/img/icon-48.png" width="24" height="24" alt="">Legion Marshal</a>
+  <nav aria-label="Main"><a href="/fan-control/">Fan control</a><a href="/undervolt/">Undervolting</a><a href="/lenovo-vantage-alternative/">Vs. Vantage</a><a href="/install/">Install</a><a href="https://github.com/Khisrav/legion-marshal">GitHub</a></nav>
+</div></header>
+<main id="main">
+  <section class="hero"><div class="in">
+    <h1>Fan, power and GPU control for Lenovo Legion</h1>
+    <p class="sub">Legion Marshal is a small Windows tray app for performance modes, fan curves, undervolting and graphics switching.</p>
+    <div class="acts"><a class="btn main" href="https://github.com/Khisrav/legion-marshal/releases/latest">Download for Windows</a><a class="btn" href="https://github.com/Khisrav/legion-marshal">View source on GitHub</a></div>
+    <p class="note">Free and open source. This is an early version, tested on the Legion Pro 5 16IAX10.</p>
+    <div class="desk"><svg class="wall" viewBox="0 0 1200 690" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="sky" cx=".47" cy=".8" r=".8"><stop stop-color="#1566b8"/><stop offset=".55" stop-color="#0a2f5e"/><stop offset="1" stop-color="#061427"/></radialGradient><linearGradient id="p1" x1="0" x2="1"><stop stop-color="#0b3f86"/><stop offset="1" stop-color="#2f9bf0"/></linearGradient><linearGradient id="p2" x1="0" x2="1"><stop stop-color="#0f5fbd"/><stop offset="1" stop-color="#6cc8ff"/></linearGradient><linearGradient id="p3" x1="0" x2="1"><stop stop-color="#07305f"/><stop offset="1" stop-color="#1b78d0"/></linearGradient></defs><rect width="1200" height="690" fill="url(#sky)"/><path transform="translate(560 640) rotate(-84)" d="M0 0C-190 -217 -152 -558 0 -620C171 -496 133 -186 0 0Z" fill="url(#p3)"/><path transform="translate(560 640) rotate(80)" d="M0 0C-200 -224 -160 -576 0 -640C180 -512 140 -192 0 0Z" fill="url(#p3)"/><path transform="translate(560 640) rotate(-60)" d="M0 0C-200 -224 -160 -576 0 -640C180 -512 140 -192 0 0Z" fill="url(#p1)"/><path transform="translate(560 640) rotate(58)" d="M0 0C-210 -230.99999999999997 -168 -594 0 -660C189 -528 147 -198 0 0Z" fill="url(#p1)"/><path transform="translate(560 640) rotate(-36)" d="M0 0C-190 -224 -152 -576 0 -640C171 -512 133 -192 0 0Z" fill="url(#p2)"/><path transform="translate(560 640) rotate(36)" d="M0 0C-200 -227.49999999999997 -160 -585 0 -650C180 -520 140 -195 0 0Z" fill="url(#p3)"/><path transform="translate(560 640) rotate(-14)" d="M0 0C-180 -217 -144 -558 0 -620C162 -496 125.99999999999999 -186 0 0Z" fill="url(#p1)"/><path transform="translate(560 640) rotate(14)" d="M0 0C-170 -210 -136 -540 0 -600C153 -480 118.99999999999999 -180 0 0Z" fill="url(#p2)"/><path transform="translate(560 640) rotate(-68)" d="M0 0C-130 -133 -104 -342 0 -380C117 -304 91 -114 0 0Z" fill="url(#p2)"/><path transform="translate(560 640) rotate(66)" d="M0 0C-140 -140 -112 -360 0 -400C126 -320 98 -120 0 0Z" fill="url(#p2)"/><path transform="translate(560 640) rotate(-28)" d="M0 0C-140 -140 -112 -360 0 -400C126 -320 98 -120 0 0Z" fill="url(#p3)"/><path transform="translate(560 640) rotate(2)" d="M0 0C-130 -136.5 -104 -351 0 -390C117 -312 91 -117 0 0Z" fill="url(#p1)"/><path transform="translate(560 640) rotate(34)" d="M0 0C-130 -133 -104 -342 0 -380C117 -304 91 -114 0 0Z" fill="url(#p2)"/></svg>
+      <div class="win w1"><div class="bar"><img src="/img/icon-48.png" width="16" height="16" alt="" style="width:16px">Fans and Power<svg viewBox="0 0 44 34" aria-hidden="true"><path d="M17 12l10 10M27 12L17 22" stroke="#ddd" stroke-width="1.2"/></svg></div><img src="/img/legion-fan-curve-power-limits.png" width="1012" height="825" alt="Fan curve editor and CPU power limits for a Lenovo Legion laptop" loading="lazy"></div>
+      <div class="win w2"><div class="bar"><img src="/img/icon-48.png" width="16" height="16" alt="" style="width:16px">Legion Marshal<svg viewBox="0 0 44 34" aria-hidden="true"><path d="M17 12l10 10M27 12L17 22" stroke="#ddd" stroke-width="1.2"/></svg></div><img src="/img/legion-marshal-main-window.png" width="599" height="799" alt="Legion Marshal main window with performance modes, GPU modes, screen refresh rate, keyboard lighting and battery charging" fetchpriority="high"></div>
+      <div class="task" aria-hidden="true"><div class="mid"><i style="--a:#8fd6ff;--b:#1677d2"></i><i style="--a:#ffd76b;--b:#e09a13"></i><i style="--a:#8be0a4;--b:#1f8f55"></i><i style="--a:#c7b3ff;--b:#6b4fd0"></i><i style="--a:#d8dde3;--b:#7b8794"></i></div><span class="tray"><img src="/img/icon-48.png" width="18" height="18" alt=""></span><span>12:00</span></div>
+    </div>
+  </div></section>
+  <section class="band"><div class="in">
+    <h2>Everything in one small window</h2>
+    <div class="grid">
+      <div class="card w4"><h3>Fan curves that go down to zero</h3><p>Set the fan speed for each temperature, separately for every mode. Try three example curves with the fan steps of a real Legion.</p><div class="ui"><div class="demo">
+        <div class="now"><div><span class="cap">CPU temperature</span><output class="big" id="t" for="temp">60 °C</output></div><div><span class="cap">Fan speed</span><output class="big" id="r" for="temp">Off</output></div></div>
+        <svg viewBox="0 0 700 260" role="img" aria-label="Fan speed at each CPU temperature">
+          <g stroke="#ffffff1c"><path d="M50 230H688M50 153.600H688M50 77.300H688"/></g>
+          <g><text x="40" y="235" text-anchor="end">0</text><text x="40" y="158" text-anchor="end">2000</text><text x="40" y="82" text-anchor="end">4000</text><text x="50" y="254">40 °C</text><text x="340" y="254" text-anchor="middle">65</text><text x="456" y="254" text-anchor="middle">75</text><text x="630" y="254" text-anchor="middle">90</text><text x="40" y="16" text-anchor="end">RPM</text></g>
+          <path id="area" fill="#60cdff22"/><path id="line" d="M50 230H340V165H375V150H410V138H456V100H514V66H630V35H688" fill="none" stroke="#60cdff" stroke-width="3" stroke-linejoin="round"/>
+          <circle id="dot" cx="282" cy="230" r="9" fill="#fff" stroke="#60cdff" stroke-width="4"/>
+        </svg>
+        <div class="foot"><div><label for="temp">Drag to change the temperature</label><input id="temp" type="range" min="40" max="95" value="60"></div><div class="pick " id="curves" role="group" aria-label="Example curves"><button type="button" data-curve="quiet" aria-pressed="true">Quiet</button><button type="button" data-curve="standard" aria-pressed="false">Default</button><button type="button" data-curve="cool" aria-pressed="false">Cool</button></div></div>
+      </div></div></div>
+      <div class="card"><h3>Performance modes</h3><p>Switch in the window, from the tray or with Fn+Q. The app always shows the active mode.</p><div class="ui"><span class="cap">Sustained CPU power</span><output class="big" id="watts">55 W</output><div class="meter"><i id="wattbar" style="width:28%"></i></div><span class="cap">Short boost</span><output class="big" id="boost">65 W</output><div class="meter"><i id="boostbar" style="width:33%"></i></div><div class="pick two2" id="modes" role="group" aria-label="Performance mode"><button type="button" data-w="55" data-b="65" aria-pressed="true">Silent</button><button type="button" data-w="70" data-b="125" aria-pressed="false">Balanced</button><button type="button" data-w="120" data-b="185" aria-pressed="false">Turbo</button><button type="button" data-w="130" data-b="190" aria-pressed="false">Extreme</button></div><p class="cap">Default limits of a Legion Pro 5 16IAX10.</p></div></div>
+      <div class="card"><h3>GPU modes</h3><p>Turn the NVIDIA GPU off for battery life, or connect it directly to the screen for games.</p><div class="ui"><div class="rows"><div>Eco<span>NVIDIA GPU off</span></div><div>Standard<span>Both GPUs on</span></div><div>Optimized<span>Eco on battery</span></div><div>Ultimate<span>NVIDIA GPU only</span></div></div></div></div>
+      <div class="card"><h3>Keyboard lighting</h3><p>Choose the effect, colour, speed and brightness. It can switch off on battery or during sleep.</p><div class="ui"><div class="keys" id="keys" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="sp"></i><i></i><i></i><i></i><i></i><i></i></div><div class="sw" id="colors" role="group" aria-label="Keyboard colour"><button type="button" style="--c:#60cdff" aria-label="Blue" aria-pressed="true"></button><button type="button" style="--c:#ffffff" aria-label="White" aria-pressed="false"></button><button type="button" style="--c:#ff5c5c" aria-label="Red" aria-pressed="false"></button><button type="button" style="--c:#5fe08a" aria-label="Green" aria-pressed="false"></button><button type="button" style="--c:#b18cff" aria-label="Purple" aria-pressed="false"></button><button type="button" style="--c:#ff9d4d" aria-label="Orange" aria-pressed="false"></button></div></div></div>
+      <div class="card"><h3>Automations</h3><p>Pick what happens when you plug in, unplug or start a game. For example:</p><div class="ui"><div class="rows"><div>On battery<span>Silent, Eco, 60 Hz</span></div><div>Plugged in<span>Balanced, 165 Hz</span></div><div>In a game<span>Turbo</span></div></div></div></div>
+    </div>
+  </div></section>
+  <section class="band"><div class="in split flip">
+    <div class="win frame"><div class="bar"><img src="/img/icon-48.png" width="16" height="16" alt="" style="width:16px">Fans and Power<svg viewBox="0 0 44 34" aria-hidden="true"><path d="M17 12l10 10M27 12L17 22" stroke="#ddd" stroke-width="1.2"/></svg></div><img src="/img/legion-undervolt-255hx.png" width="1012" height="825" alt="CPU undervolt sliders for an Intel Core Ultra 7 255HX in a Lenovo Legion laptop" loading="lazy"></div>
+    <div><h2>Undervolting with a way back</h2>
+      <p>Lower the voltage of an Intel CPU for each mode to cut heat and power use. Some models need a BIOS setting first.</p>
+      <p>A new value is kept only after it has run for 30 seconds. If the laptop crashes before that, the app starts again at stock voltage.</p>
+      <p><a href="/undervolt/">Read the undervolting guide</a></p></div>
+  </div></section>
+  <section class="band"><div class="in split">
+    <div><h2>Careful with your hardware</h2><p>Tuning tools can do harm when they guess. Legion Marshal reads what your laptop supports, hides the rest, and checks power limits after writing them.</p><p><a href="/fan-control/">How fan control works</a></p></div>
+    <dl class="facts"><div><dt>95 °C</dt><dd>If the CPU reaches this under a slow fan curve, the safety guard runs the fans at full speed.</dd></div><div><dt>0</dt><dd>Changes made to your laptop when you start the app for the first time.</dd></div><div><dt>None</dt><dd>Telemetry, accounts or network connections. Your settings stay on your laptop.</dd></div></dl>
+  </div></section>
+  <section class="band"><div class="in qa">
+    <h2>Questions</h2>
+    <div>
+      <details>
+        <summary>Is Legion Marshal free?</summary>
+        <p>Yes. It is free and open source under the GNU GPL v3. The full source code is <a href="https://github.com/Khisrav/legion-marshal">on GitHub</a>.</p>
+      </details>
+      <details>
+        <summary>Which laptops does it support?</summary>
+        <p>It is developed and tested on the Legion Pro 5 16IAX10 (Core Ultra 7 255HX, RTX 5070). Other Legion, LOQ and IdeaPad Gaming models may work, because the hardware library underneath supports many of them. Anything your model doesn't report as supported stays hidden.</p>
+      </details>
+      <details>
+        <summary>Can I use it together with Lenovo Vantage or Lenovo Legion Toolkit?</summary>
+        <p>Quit Lenovo Legion Toolkit first, because both apps control the same firmware. Legion Marshal also detects Lenovo Vantage, Legion Space and Legion Zone, and can disable them and turn them back on.</p>
+      </details>
+      <details>
+        <summary>Does it collect any data?</summary>
+        <p>No. There is no telemetry, no account and no network access. Settings and logs stay in a folder on your laptop.</p>
+      </details>
+      <details>
+        <summary>Can it damage my laptop?</summary>
+        <p>Power limits stay within the ranges the firmware reports, and a safety guard runs the fans at full speed if a slow curve lets the laptop get hot. Undervolting and overclocking can still cause crashes and lost data. You use them at your own risk.</p>
+      </details>
+      <details>
+        <summary>Does it work on Linux?</summary>
+        <p>No. It needs Windows, because it uses Lenovo's Windows firmware interface.</p>
+      </details>
+    </div>
+  </div></section>
+  <section class="band"><div class="in cta">
+    <h2>Try it on your Legion</h2>
+    <p>Run the installer, then open Legion Marshal from the Start menu.</p>
+    <div class="acts"><a class="btn main" href="https://github.com/Khisrav/legion-marshal/releases/latest">Download for Windows</a><a class="btn" href="/install/">Installation steps</a></div>
+  </div></section>
+</main>
+<footer><div class="in">
+  <nav aria-label="Footer"><a href="/">Home</a><a href="/fan-control/">Lenovo Legion fan control</a><a href="/undervolt/">Undervolt a Legion laptop</a><a href="/lenovo-vantage-alternative/">Lenovo Vantage alternatives</a><a href="/g-helper-for-lenovo-legion/">G-Helper for Lenovo Legion</a><a href="/install/">Install Legion Marshal</a><a href="https://github.com/Khisrav/legion-marshal/issues">Report a problem</a></nav>
+  <p>Legion Marshal is an independent community project. It is not affiliated with, endorsed by or supported by Lenovo. "Lenovo", "Legion", "LOQ" and "IdeaPad" are trademarks of Lenovo. Other names belong to their owners.</p>
+  <p>Free software under the <a href="https://github.com/Khisrav/legion-marshal/blob/main/LICENSE">GNU GPL v3</a>. This site uses no cookies and no analytics.</p>
+</div></footer>
+</body>
+</html>

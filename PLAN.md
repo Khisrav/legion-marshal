@@ -161,6 +161,10 @@ sleep handling), UI `Forms/FansForm(.Designer).cs`.
   not proven: once the PCH reaches step 1 (37 °C), the EC runs level 0 as level 1. Both `clamped` probes fit (PCH 40 °C
   in the second), and so does the report (PCH 37 °C, CPU 43 °C). The log now has `FANS STARTED` / `FANS STOPPED` lines;
   the first one: 0 -> 1700 RPM at PCH 38 -> 39 °C, CPU 46 °C, dGPU off, 66 s after our last table write.
+- **Correction (2026-12-23):** of the seven `FANS STARTED` lines of 2026-12-22, only the first (04:37) was in firmware Custom. The
+  other six were with "Use native mode" on, where the firmware ignores our table: 0 -> 1700 RPM cycles every 8 minutes
+  or so are how firmware Quiet behaves by itself. The log line now says whose curve is active, and the probe
+  "What starts the fans" (T2.8b) separates CPU from chipset in Custom. Not run yet.
 - Probe A said "ignored" and FSID said "no effect": curves on Silent/Balanced/Turbo/Extreme work only as virtual
   profiles, and both fans share one curve.
 - Window behaviour (your request): the window no longer hides when another window gets focus (`auto_hide`, opt-in

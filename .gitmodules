@@ -1,3 +1,4 @@
 [submodule "external/LenovoLegionToolkit"]
 	path = external/LenovoLegionToolkit
 	url = https://github.com/XKaguya/LenovoLegionToolkit.git
+	ignore = dirty

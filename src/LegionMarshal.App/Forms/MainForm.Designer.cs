@@ -485,7 +485,7 @@ namespace LegionMarshal.App.Forms
             labelVersion.Margin = new Padding(0);
             labelVersion.Name = "labelVersion";
             labelVersion.Padding = new Padding(5, 0, 5, 0);
-            labelVersion.Size = new Size(600, 40);
+            labelVersion.Size = new Size(460, 40);
             labelVersion.TabIndex = 38;
             labelVersion.Text = "v.0";
             labelVersion.TextAlign = ContentAlignment.MiddleLeft;
@@ -504,7 +504,7 @@ namespace LegionMarshal.App.Forms
             buttonTopmost.Margin = new Padding(0);
             buttonTopmost.Name = "buttonTopmost";
             buttonTopmost.Secondary = true;
-            buttonTopmost.Size = new Size(180, 40);
+            buttonTopmost.Size = new Size(220, 40);
             buttonTopmost.TabIndex = 39;
             buttonTopmost.Text = "Keep on top";
             buttonTopmost.UseVisualStyleBackColor = false;

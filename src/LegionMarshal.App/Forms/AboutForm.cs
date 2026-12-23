@@ -8,6 +8,7 @@ public sealed class AboutForm : RForm
 {
     private static readonly (string Text, string Url)[] Credits =
     [
+        ("Legion Marshal: source code, downloads and issues", AppInfo.RepositoryUrl),
         ("G-Helper by seerge (UI, controls and behaviour this app is modelled on)", "https://github.com/seerge/g-helper"),
         ("Lenovo Legion Toolkit by Bartosz Cichecki (hardware library)", "https://github.com/BartoszCichecki/LenovoLegionToolkit"),
         ("Lenovo Legion Toolkit fork by XKaguya (maintained library used here)", "https://github.com/XKaguya/LenovoLegionToolkit"),
@@ -40,7 +41,7 @@ public sealed class AboutForm : RForm
         layout.Controls.Add(new Label { Text = $"{AppInfo.Name} {AppInfo.VersionString}", Font = new Font("Segoe UI", 12F, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 0, 0, 8) });
         layout.Controls.Add(Wrapped("A lightweight control app for Lenovo Legion, LOQ and IdeaPad Gaming laptops. Free software under the GNU GPL v3."));
         layout.Controls.Add(Wrapped(AppInfo.Disclaimer, SystemColors.GrayText));
-        layout.Controls.Add(new Label { Text = "Credits", Font = new Font("Segoe UI", 9F, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 12, 0, 4) });
+        layout.Controls.Add(new Label { Text = "Links and credits", Font = new Font("Segoe UI", 9F, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 12, 0, 4) });
 
         foreach (var (text, url) in Credits)
         {

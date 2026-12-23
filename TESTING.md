@@ -362,6 +362,16 @@ Let the laptop idle (below 60–70 °C) before each.
 **Please paste the three `PROBE` lines and the diagnostics report back.** The report has a new section
 "Fans + Power profiles, probes, safety guard".
 
+### T2.8b What starts the fans at idle?
+
+1. Fans + Power → Silent: untick **Use native mode**, keep "Apply Custom Fan Curve" ticked. (With native mode on, the
+   firmware ignores the curve and runs its own, so its fan starts say nothing about yours.)
+2. Let the laptop cool down until the header shows PCH 35 °C or less. Close heavy programs.
+3. Probes... → **What starts the fans at idle**. Leave the laptop alone, up to 10 minutes.
+
+**Expected:** `chipset`, `CPU`, `no start` or `unclear`. The previous fan table is back afterwards.
+**Paste the `PROBE FanStart` lines back.**
+
 ### T2.9 Sleep with a custom curve
 
 In Custom with a raised curve applied, sleep the laptop (Start → Power → Sleep), wake it after a minute.

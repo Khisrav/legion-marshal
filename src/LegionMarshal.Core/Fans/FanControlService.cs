@@ -286,6 +286,18 @@ public sealed class FanControlService
         static string Show(int? a, int? b) => $"{a?.ToString() ?? "-"} -> {b?.ToString() ?? "-"}";
     }
 
+    /// <summary>
+    /// Whose curve the fans follow right now. In a firmware mode (Use native mode) the firmware ignores our table
+    /// unless probe A said otherwise, so a start there says nothing about our curve. Pure, tested.
+    /// </summary>
+    public static string DescribeCurveOwner(ApplyPlan? plan, bool nativeKept) => plan switch
+    {
+        null => "no custom curve",
+        { FirmwareMode: PowerModeState.GodMode } => "our curve (firmware Custom)",
+        _ when nativeKept => $"our curve (firmware {plan.FirmwareMode})",
+        _ => $"FIRMWARE'S OWN CURVE (firmware {plan.FirmwareMode} ignores ours)",
+    };
+
     /// <summary>Forget the applied plan (the firmware left the mode it was written for, e.g. Fn+Q).</summary>
     public void Forget(string reason)
     {
@@ -426,7 +438,7 @@ public sealed class FanControlService
         {
             var r = await _sensors.ReadAsync().ConfigureAwait(false);
             if (ReferenceEquals(r, SensorReading.Empty)) return; // the window's poll is reading right now: skip, don't count
-            if (DescribeFanChange(_lastReading, r) is { } change) Logger.WriteLine($"{change}; our last table {_lastTableWrite}");
+            if (DescribeFanChange(_lastReading, r) is { } change) Logger.WriteLine($"{change}; {DescribeCurveOwner(_applied, ProbeNativeOk)}, our last table {_lastTableWrite}");
             _lastReading = r;
             var action = _guard.Next(r.CpuTempC, r.GpuTempC, r.PchTempC);
             switch (action)
@@ -480,4 +492,5 @@ public static class ProbeKeys
     public const string NativeOverride = "probe_native_override";
     public const string FanZero = "probe_fan_zero";
     public const string Fsid = "probe_fsid";
+    public const string FanStart = "probe_fan_start";
 }

@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Patch the library
+        shell: pwsh
+        run: ./tools/apply-patches.ps1
+      - run: dotnet build -c Release
+      - run: dotnet test tests/LegionMarshal.Core.Tests -c Release --no-build

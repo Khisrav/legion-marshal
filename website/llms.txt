@@ -1,0 +1,12 @@
+# Legion Marshal
+
+> Free, open source Windows tray app for Lenovo Legion laptops: performance modes, fan curves, power limits, Intel undervolting, NVIDIA clock offsets, GPU modes, keyboard lighting. GPL-3.0. Not affiliated with Lenovo. Tested on the Legion Pro 5 16IAX10.
+
+## Pages
+
+- [Lenovo Legion fan control](https://legion-marshal.github.io/fan-control/): Set a fan curve, or let the fans stop at idle.
+- [Undervolt a Legion laptop](https://legion-marshal.github.io/undervolt/): Lower CPU voltage per mode, with crash recovery.
+- [Lenovo Vantage alternatives](https://legion-marshal.github.io/lenovo-vantage-alternative/): What each app does, and when to keep Vantage.
+- [G-Helper for Lenovo Legion](https://legion-marshal.github.io/g-helper-for-lenovo-legion/): Why G-Helper is for ASUS, and what to use here.
+- [Install Legion Marshal](https://legion-marshal.github.io/install/): Download, first start and common problems.
+- [Source code and downloads](https://github.com/Khisrav/legion-marshal)

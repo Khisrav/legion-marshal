@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install Legion Marshal on Windows 11 or 10</title>
+<meta name="description" content="Download and install Legion Marshal for Lenovo Legion laptops. Requirements, first start, the unknown publisher warning, common problems and removal.">
+<link rel="canonical" href="https://legion-marshal.github.io/install/">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="theme-color" content="#202020">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Legion Marshal">
+<meta property="og:title" content="Install Legion Marshal on Windows 11 or 10">
+<meta property="og:description" content="Download and install Legion Marshal for Lenovo Legion laptops. Requirements, first start, the unknown publisher warning, common problems and removal.">
+<meta property="og:url" content="https://legion-marshal.github.io/install/">
+<meta property="og:image" content="https://legion-marshal.github.io/img/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Legion Marshal, fan, power and GPU control for Lenovo Legion">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/img/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebPage",
+   "@id": "https://legion-marshal.github.io/install/",
+   "url": "https://legion-marshal.github.io/install/",
+   "name": "Install Legion Marshal on Windows 11 or 10",
+   "description": "Download and install Legion Marshal for Lenovo Legion laptops. Requirements, first start, the unknown publisher warning, common problems and removal.",
+   "inLanguage": "en",
+   "dateModified": "2026-12-23",
+   "isPartOf": {
+    "@id": "https://legion-marshal.github.io/#site"
+   },
+   "about": {
+    "@id": "https://legion-marshal.github.io/#app"
+   }
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Home",
+     "item": "https://legion-marshal.github.io/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Install",
+     "item": "https://legion-marshal.github.io/install/"
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="in">
+  <a class="brand" href="/"><img src="/img/icon-48.png" width="24" height="24" alt="">Legion Marshal</a>
+  <nav aria-label="Main"><a href="/fan-control/">Fan control</a><a href="/undervolt/">Undervolting</a><a href="/lenovo-vantage-alternative/">Vs. Vantage</a><a href="/install/" aria-current="page">Install</a><a href="https://github.com/Khisrav/legion-marshal">GitHub</a></nav>
+</div></header>
+<main id="main">
+  <section class="band top"><div class="in">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a>&nbsp;/ Install</nav>
+    <h1>Install Legion Marshal</h1>
+    <p class="lead">You need a Lenovo Legion, LOQ or IdeaPad Gaming laptop with 64-bit Windows 11 or 10 (version 2004 or later), and administrator rights.</p>
+    <p><a class="btn main" href="https://github.com/Khisrav/legion-marshal/releases/latest">Open the latest release</a></p>
+  </div></section>
+  <section class="band"><div class="in">
+    <div class="art"><h2>Install and start</h2><div><ol class="steps">
+      <li><a href="https://github.com/Khisrav/legion-marshal/releases/latest">Open the latest release</a> and download the file that ends in <code>-setup.exe</code>.</li>
+      <li>Run it and follow the steps. Everything the app needs is included.</li>
+      <li>Quit Lenovo Legion Toolkit if it is running.</li>
+      <li>Open Legion Marshal from the Start menu and allow administrator rights. Lenovo's firmware interface needs them.</li>
+      <li>Tick <strong>Run on Startup</strong> if you want it to start with Windows.</li>
+    </ol></div></div>
+    <div class="art"><h2>Use it without installing</h2><div>
+    <p>Download <code>win-x64.zip</code> instead, unpack it to a folder you want to keep, and start <code>LegionMarshal.exe</code>. The zip ending in <code>-dotnet9.zip</code> is smaller but needs the .NET 9 Desktop Runtime.</p>
+    <p>To undervolt, also install <a href="https://pawnio.eu" rel="noopener">PawnIO</a> and read the <a href="/undervolt/">undervolting guide</a>.</p></div></div>
+  </div></section>
+  <section class="band"><div class="in">
+    <div class="art"><h2>Common problems</h2><div>
+<div class="item"><h3>Windows warns about an unknown publisher</h3>
+    <p>The app isn't code-signed. You can check your download against <code>SHA256SUMS.txt</code> on the release page. Run <code>Get-FileHash</code> on the file in PowerShell and compare the result.</p></div>
+<div class="item"><h3>A feature is missing</h3>
+    <p>Legion Marshal hides what your model doesn't report as supported. If you know your laptop has the feature, <a href="https://github.com/Khisrav/legion-marshal/issues">open an issue</a> and attach the Diagnostics report.</p></div>
+<div class="item"><h3>Settings change back by themselves</h3>
+    <p>Another control app is probably running. Quit Lenovo Legion Toolkit, and let Legion Marshal disable Lenovo Vantage, Legion Space or Legion Zone.</p></div>
+<div class="item"><h3>The fan curve does nothing</h3>
+    <p>Untick <strong>Use native mode</strong>. The <a href="/fan-control/">fan control page</a> explains why.</p></div>
+    </div></div>
+    <div class="art"><h2>Remove it</h2><div>
+<p>Click <strong>Factory Defaults</strong> for the modes you changed, or <strong>Reset all profiles</strong>. Quit the app and uninstall it in Windows Settings, under Apps. If you used the zip, untick <strong>Run on Startup</strong>, quit the app and delete its folder.</p>
+    <p>Your settings stay in <code>%AppData%\LegionMarshal</code> until you delete that folder.</p>
+    </div></div>
+  </div></section>
+  <section class="band"><div class="in">
+    <h2>Keep reading</h2>
+    <div class="more">
+      <a href="/fan-control/"><b>Lenovo Legion fan control</b><span>Set a fan curve, or let the fans stop at idle.</span></a>
+      <a href="/undervolt/"><b>Undervolt a Legion laptop</b><span>Lower CPU voltage per mode, with crash recovery.</span></a>
+      <a href="/lenovo-vantage-alternative/"><b>Lenovo Vantage alternatives</b><span>What each app does, and when to keep Vantage.</span></a>
+    </div>
+  </div></section>
+</main>
+<footer><div class="in">
+  <nav aria-label="Footer"><a href="/">Home</a><a href="/fan-control/">Lenovo Legion fan control</a><a href="/undervolt/">Undervolt a Legion laptop</a><a href="/lenovo-vantage-alternative/">Lenovo Vantage alternatives</a><a href="/g-helper-for-lenovo-legion/">G-Helper for Lenovo Legion</a><a href="/install/">Install Legion Marshal</a><a href="https://github.com/Khisrav/legion-marshal/issues">Report a problem</a></nav>
+  <p>Legion Marshal is an independent community project. It is not affiliated with, endorsed by or supported by Lenovo. "Lenovo", "Legion", "LOQ" and "IdeaPad" are trademarks of Lenovo. Other names belong to their owners.</p>
+  <p>Free software under the <a href="https://github.com/Khisrav/legion-marshal/blob/main/LICENSE">GNU GPL v3</a>. This site uses no cookies and no analytics.</p>
+</div></footer>
+</body>
+</html>

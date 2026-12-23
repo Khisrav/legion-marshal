@@ -6,7 +6,11 @@ so it can be re-applied after rebasing onto upstream.
 
 Base commit: `6f19ef48095a32afe439474a65e5b95cf8fa1b24` (2026-06-02)
 
-To see all local changes: `git -C external/LenovoLegionToolkit diff`
+The patches are files in [`patches`](patches). After `git submodule update --init`, apply them with
+`powershell -ExecutionPolicy Bypass -File tools\apply-patches.ps1` (safe to repeat).
+
+To see all local changes: `git -C external/LenovoLegionToolkit diff`. `.gitmodules` has `ignore = dirty`, so `git status`
+in this repo doesn't list them. After changing the library, save the change as a patch file.
 
 ---
 

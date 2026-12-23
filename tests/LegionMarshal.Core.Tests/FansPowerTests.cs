@@ -314,6 +314,42 @@ public sealed class FansPowerTests
     public void Fan_zero_verdicts(int before, int after, int level1, string verdict) =>
         Assert.Equal(verdict, ProbeVerdicts.FanZero(before, after, level1));
 
+    private static IEnumerable<FanStartSample> Off(int count, int cpu, int? pch) => Enumerable.Repeat(new FanStartSample(cpu, pch, false), count);
+
+    [Fact]
+    public void Fan_start_with_a_cold_chipset_is_the_cpu() =>
+        Assert.Equal("CPU", FanStartVerdict.Decide([.. Off(4, 47, 34), new(48, 35, true)], 37, 65));
+
+    [Fact]
+    public void Fan_start_is_the_chipset_only_if_a_warm_cpu_alone_did_not_start_them()
+    {
+        Assert.Equal("chipset", FanStartVerdict.Decide([.. Off(5, 50, 35), .. Off(20, 50, 37), new(50, 38, true)], 37, 65));
+        // Both warmed up together, as in the log of 2026-12-22: proves nothing.
+        Assert.Equal("unclear", FanStartVerdict.Decide([.. Off(9, 44, 36), new(47, 38, true)], 37, 65));
+        // Warm and cold, but not long enough in a row.
+        Assert.Equal("unclear", FanStartVerdict.Decide([.. Off(4, 50, 35), .. Off(1, 45, 35), .. Off(4, 50, 35), new(50, 38, true)], 37, 65));
+    }
+
+    [Fact]
+    public void Fan_start_near_the_cpu_threshold_or_without_a_chipset_reading_is_unclear()
+    {
+        Assert.Equal("unclear", FanStartVerdict.Decide([.. Off(6, 50, 35), new(64, 35, true)], 37, 65));
+        Assert.Equal("unclear", FanStartVerdict.Decide([.. Off(6, 50, 35), new(50, null, true)], 37, 65));
+        Assert.Equal("no start", FanStartVerdict.Decide([.. Off(200, 50, 39)], 37, 65));
+        Assert.Equal("no start", FanStartVerdict.Decide([], 37, 65));
+    }
+
+    [Fact]
+    public void Fan_log_says_whose_curve_is_active()
+    {
+        var none = new Dictionary<PowerLimit, int>();
+        var native = new ApplyPlan(PerformanceMode.Silent, PowerModeState.Quiet, FanCurve.Default, none, false);
+        Assert.StartsWith("FIRMWARE'S OWN CURVE", FanControlService.DescribeCurveOwner(native, nativeKept: false));
+        Assert.StartsWith("our curve", FanControlService.DescribeCurveOwner(native, nativeKept: true));
+        Assert.StartsWith("our curve", FanControlService.DescribeCurveOwner(native with { FirmwareMode = PowerModeState.GodMode }, nativeKept: false));
+        Assert.Equal("no custom curve", FanControlService.DescribeCurveOwner(null, false));
+    }
+
     [Theory]
     [InlineData(1700, 3200, 1700, 3200, "both fans")]
     [InlineData(1700, 3200, 1700, 1700, "CPU fan only")]

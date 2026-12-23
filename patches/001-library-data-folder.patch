@@ -1,0 +1,22 @@
+diff --git a/LenovoLegionToolkit.Lib/Utils/Folders.cs b/LenovoLegionToolkit.Lib/Utils/Folders.cs
+index 3795cca7..bcd9050d 100644
+--- a/LenovoLegionToolkit.Lib/Utils/Folders.cs
++++ b/LenovoLegionToolkit.Lib/Utils/Folders.cs
+@@ -7,12 +7,16 @@ public static class Folders
+ {
+     public static string Program => AppDomain.CurrentDomain.SetupInformation.ApplicationBase ?? string.Empty;
+ 
++    // PATCH-001 (Legion Marshal): lets a host application keep the library's settings and
++    // logs out of an installed LLT's folder. Must be set before anything reads AppData.
++    public static string? AppDataOverride { get; set; }
++
+     public static string AppData
+     {
+         get
+         {
+             var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+-            var folderPath = Path.Combine(appData, "LenovoLegionToolkit");
++            var folderPath = AppDataOverride ?? Path.Combine(appData, "LenovoLegionToolkit");
+             Directory.CreateDirectory(folderPath);
+             return folderPath;
+         }

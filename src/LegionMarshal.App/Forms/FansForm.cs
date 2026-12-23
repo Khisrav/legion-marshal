@@ -326,6 +326,7 @@ namespace LegionMarshal.App.Forms
             var menu = new ContextMenuStrip { ShowImageMargin = false };
             Add(ProbeKind.NativeOverride, "A: does the firmware keep our fan table in its own modes?");
             Add(ProbeKind.FanZero, "Fan level 0: stop, clamp or reject? (in Custom)");
+            Add(ProbeKind.FanStart, "What starts the fans at idle: CPU or chipset? (in Custom)");
             Add(ProbeKind.Fsid, "Separate CPU / GPU fan tables (FSID 1 and 2)?");
             menu.Items.Add(new ToolStripSeparator());
             AddTuningProbes(menu);
@@ -350,6 +351,9 @@ namespace LegionMarshal.App.Forms
                                             "firmware default (fans get louder for about 30 s), watches whether the firmware keeps it, then writes the default table back.",
                 ProbeKind.FanZero => "Select Custom first and let the laptop idle (below 60°C). The probe asks for fan level 0 at idle " +
                                      "temperatures for 16 s, stops at once if anything warms up to 70°C, then puts the previous table back.",
+                ProbeKind.FanStart => "Needs firmware Custom: select Custom, or untick \"Use native mode\" for a mode with a fan curve. Start with a cool, idle " +
+                                      "laptop and leave it alone. The probe turns the fans off at idle, warms the CPU a little with a light load and waits " +
+                                      "for the fans to start. It takes up to 10 minutes, stops at 70°C and then puts the previous table back.",
                 _ => "The probe writes the louder-only table addressed to FSID 1, then FSID 2, and watches which fan speeds up. " +
                      "The previous table (FSID 0) is put back between and after.",
             };

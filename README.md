@@ -7,9 +7,26 @@ A lightweight tray utility for Lenovo Legion laptops. It looks and behaves like
 > **Not affiliated with Lenovo.** Legion Marshal is an independent community project. It is not
 > endorsed or supported by Lenovo. "Lenovo" and "Legion" are trademarks of Lenovo.
 
-**Status: Phases 4 (automations) and 5 (keyboard lighting) built, awaiting test on the laptop.** Undervolt, power / temperature limits and GPU
-offsets (Phases 2 and 3) work on the test device. See [PLAN.md](PLAN.md)
-for the roadmap and [TESTING.md](TESTING.md) for test steps.
+![Legion Marshal main window: performance modes, GPU modes, screen, keyboard and battery](website/img/legion-marshal-main-window.png)
+
+**[Download the latest release](https://github.com/Khisrav/legion-marshal/releases/latest)** · [Changelog](CHANGELOG.md)
+
+**Status: early version, tested on one laptop.** Undervolt, power / temperature limits and GPU offsets work on the test
+device. Automations and keyboard lighting are new and less tested. See [PLAN.md](PLAN.md) for the roadmap and
+[TESTING.md](TESTING.md) for test steps.
+
+## Install
+
+1. Download `LegionMarshal-<version>-setup.exe` from the [releases page](https://github.com/Khisrav/legion-marshal/releases/latest)
+   and run it. .NET is included.
+   Without an installer: unpack `-win-x64.zip` to a folder you keep. The `-win-x64-dotnet9.zip` is smaller but needs the
+   [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0).
+2. Quit Lenovo Legion Toolkit if you use it, then start Legion Marshal and allow administrator rights.
+3. Windows may warn about an unknown publisher, because the app isn't code-signed. You can compare the file with
+   `SHA256SUMS.txt` on the releases page: `Get-FileHash <file>`.
+
+To remove it, quit the app and uninstall it in Windows Settings → Apps. With the zip, untick **Run on Startup** first and
+delete the folder. Your settings stay in `%AppData%\LegionMarshal` until you delete that folder.
 
 Primary test device: Legion Pro 5 16IAX10 (Core Ultra 7 255HX, RTX 5070 Laptop). Other Legion,
 LOQ and IdeaPad Gaming models work as far as the LLT library supports them; anything a model
@@ -27,7 +44,6 @@ doesn't support is hidden.
 | Diagnostics report (menu, footer button, `--diag`) | Phase 0 |
 | Performance modes Silent / Balanced / Turbo / Custom (+ Extreme where the firmware has it), synced with Fn+Q | Phase 1 |
 | Tray menu with performance and GPU modes (G-Helper style) | Phase 1 |
-
 | GPU modes Eco / Standard / Optimized / Ultimate, restart prompt for Ultimate | Phase 1 |
 | Screen: Auto (max on AC, 60 Hz on battery) / 60 Hz / max Hz, Overdrive | Phase 1 |
 | Battery: Conservation / Normal / Rapid Charge slider, charge rate in W | Phase 1 |
@@ -54,7 +70,7 @@ doesn't support is hidden.
 - Windows 11 (Windows 10 2004+ should work), x64
 - Administrator rights: the app asks for elevation at start. Lenovo's WMI methods, the autostart
   task and PawnIO all need it.
-- [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) (or the SDK to build)
+- [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) for the `-dotnet9` zip, or the .NET 9 SDK to build
 - For undervolting on the 16IAX10: **Legion Optimization** turned on in the BIOS. Without it the CPU refuses voltage offsets.
 - [PawnIO](https://pawnio.eu) for Intel undervolting (Phase 3). The signed IntelMSR module is bundled (from
   PawnIO.Modules, the copy G-Helper ships); the driver itself must be installed. Never WinRing0.
@@ -64,9 +80,21 @@ doesn't support is hidden.
 
 ```powershell
 git submodule update --init
+powershell -ExecutionPolicy Bypass -File tools\apply-patches.ps1
 dotnet build -c Release
 .\src\LegionMarshal.App\bin\Release\net9.0-windows10.0.26100.0\win-x64\LegionMarshal.exe
 ```
+
+The second step applies our small change to the Lenovo Legion Toolkit library ([PATCHES.md](PATCHES.md)). Without it the
+build fails with `'Folders' does not contain a definition for 'AppDataOverride'`.
+
+### Making a release
+
+1. Set `<Version>` in `Directory.Build.props` and date the section in `CHANGELOG.md`.
+2. Push a matching tag, e.g. `v0.2.0`. GitHub Actions tests, builds the installer and zips and creates a **draft** release.
+3. Check the draft and publish it.
+
+`tools\publish.ps1` builds the same files locally into `publish\`. The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
 
 Command-line options:
 
@@ -98,6 +126,8 @@ src/LegionMarshal.App    WinForms UI (G-Helper port). Talks only to Core.
 src/LegionMarshal.Core   Services and adapters over the LLT library
 external/LenovoLegionToolkit   LLT fork as a git submodule (local patches: PATCHES.md)
 tests/LegionMarshal.Core.Tests  Unit tests (no hardware)
+patches, tools, installer  Library patches, build and release scripts
+website                  Source of legion-marshal.github.io
 ```
 
 ## Credits

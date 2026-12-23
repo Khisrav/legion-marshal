@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to undervolt a Lenovo Legion laptop (Intel)</title>
+<meta name="description" content="Undervolt an Intel Lenovo Legion laptop in Windows: the BIOS setting you may need, safe first values, and how to recover if the laptop crashes.">
+<link rel="canonical" href="https://legion-marshal.github.io/undervolt/">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="theme-color" content="#202020">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Legion Marshal">
+<meta property="og:title" content="How to undervolt a Lenovo Legion laptop (Intel)">
+<meta property="og:description" content="Undervolt an Intel Lenovo Legion laptop in Windows: the BIOS setting you may need, safe first values, and how to recover if the laptop crashes.">
+<meta property="og:url" content="https://legion-marshal.github.io/undervolt/">
+<meta property="og:image" content="https://legion-marshal.github.io/img/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Legion Marshal, fan, power and GPU control for Lenovo Legion">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/img/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Why is undervolting locked on my Legion?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Many BIOS versions block voltage changes. On the Legion Pro 5 16IAX10 they are blocked until \"Legion Optimization\" is turned on in the BIOS. On other models there may be no way to unlock them."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How far should I undervolt?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Every chip is different, so no value is safe for everyone. Start at -10 to -30 mV, use the laptop normally and under load, then go lower in small steps. Go back up at the first sign of instability."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I undervolt an AMD Legion?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Not with Legion Marshal. The undervolt works on Intel CPUs only, and the option stays hidden on AMD."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is the undervolt permanent?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. It isn't stored in the BIOS and is lost at restart. Legion Marshal applies it again when it starts and after sleep."
+     }
+    }
+   ]
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://legion-marshal.github.io/undervolt/",
+   "url": "https://legion-marshal.github.io/undervolt/",
+   "name": "How to undervolt a Lenovo Legion laptop (Intel)",
+   "description": "Undervolt an Intel Lenovo Legion laptop in Windows: the BIOS setting you may need, safe first values, and how to recover if the laptop crashes.",
+   "inLanguage": "en",
+   "dateModified": "2026-12-23",
+   "isPartOf": {
+    "@id": "https://legion-marshal.github.io/#site"
+   },
+   "about": {
+    "@id": "https://legion-marshal.github.io/#app"
+   }
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Home",
+     "item": "https://legion-marshal.github.io/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Undervolting",
+     "item": "https://legion-marshal.github.io/undervolt/"
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="in">
+  <a class="brand" href="/"><img src="/img/icon-48.png" width="24" height="24" alt="">Legion Marshal</a>
+  <nav aria-label="Main"><a href="/fan-control/">Fan control</a><a href="/undervolt/" aria-current="page">Undervolting</a><a href="/lenovo-vantage-alternative/">Vs. Vantage</a><a href="/install/">Install</a><a href="https://github.com/Khisrav/legion-marshal">GitHub</a></nav>
+</div></header>
+<main id="main">
+  <section class="band top"><div class="in">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a>&nbsp;/ Undervolting</nav>
+    <h1>Undervolt an Intel Lenovo Legion</h1>
+    <div class="split"><div>
+      <p class="lead">Undervolting gives the CPU a little less voltage at the same speed. It then uses less power and makes less heat, or runs faster within the same power limit.</p>
+      <p>This guide uses Legion Marshal on a Legion Pro 5 16IAX10 with a Core Ultra 7 255HX. Whether it works on another model depends on its CPU and BIOS.</p>
+      </div><div class="win frame"><div class="bar"><img src="/img/icon-48.png" width="16" height="16" alt="" style="width:16px">Fans and Power<svg viewBox="0 0 44 34" aria-hidden="true"><path d="M17 12l10 10M27 12L17 22" stroke="#ddd" stroke-width="1.2"/></svg></div><img src="/img/legion-undervolt-255hx.png" width="1012" height="825" alt="Undervolt sliders for CPU core and cache in Legion Marshal" fetchpriority="high"></div></div>
+  </div></section>
+  <section class="band"><div class="in">
+    <div class="art"><h2>Step by step</h2><div><div class="warn"><p><strong>Save your work first.</strong> Too low a voltage can freeze or restart the laptop and corrupt open files.</p></div>
+<ol class="steps">
+      <li><strong>Check the BIOS.</strong> Restart, press F2, and turn on <strong>Legion Optimization</strong> if your model has it.</li>
+      <li><strong>Install PawnIO.</strong> This signed driver gives the app access to the CPU's voltage control. Get it from <a href="https://pawnio.eu" rel="noopener">pawnio.eu</a>.</li>
+      <li><strong>Run the lock check.</strong> In <strong>Fans + Power</strong>, click <strong>Probes...</strong> and run the undervolt probe. It tells you whether the CPU accepts voltage changes.</li>
+      <li><strong>Start small.</strong> On the Advanced tab, set core and cache to between -10 and -30 mV and tick <strong>Apply Undervolt</strong>.</li>
+      <li><strong>Test it.</strong> Play a game or run a CPU stress test, and also leave the laptop idle for a while. Then lower the values by 5 to 10 mV and repeat.</li>
+    </ol>
+    </div></div>
+    <div class="art"><h2>If the laptop crashes</h2><div>
+<p>A new value counts as confirmed after 30 seconds without a crash. If the laptop crashes in that time, Legion Marshal starts at stock voltage and turns the undervolt off for that mode. A crash later than that isn't caught, so raise the voltage yourself or click <strong>Reset to stock</strong>.</p>
+    </div></div>
+  </div></section>
+  <section class="band"><div class="in qa">
+    <h2>Undervolting questions</h2>
+    <div>
+      <details>
+        <summary>Why is undervolting locked on my Legion?</summary>
+        <p>Many BIOS versions block voltage changes. On the Legion Pro 5 16IAX10 they are blocked until "Legion Optimization" is turned on in the BIOS. On other models there may be no way to unlock them.</p>
+      </details>
+      <details>
+        <summary>How far should I undervolt?</summary>
+        <p>Every chip is different, so no value is safe for everyone. Start at -10 to -30 mV, use the laptop normally and under load, then go lower in small steps. Go back up at the first sign of instability.</p>
+      </details>
+      <details>
+        <summary>Can I undervolt an AMD Legion?</summary>
+        <p>Not with Legion Marshal. The undervolt works on Intel CPUs only, and the option stays hidden on AMD.</p>
+      </details>
+      <details>
+        <summary>Is the undervolt permanent?</summary>
+        <p>No. It isn't stored in the BIOS and is lost at restart. Legion Marshal applies it again when it starts and after sleep.</p>
+      </details>
+    </div>
+  </div></section>
+  <section class="band"><div class="in">
+    <h2>Keep reading</h2>
+    <div class="more">
+      <a href="/fan-control/"><b>Lenovo Legion fan control</b><span>Set a fan curve, or let the fans stop at idle.</span></a>
+      <a href="/install/"><b>Install Legion Marshal</b><span>Download, first start and common problems.</span></a>
+      <a href="/g-helper-for-lenovo-legion/"><b>G-Helper for Lenovo Legion</b><span>Why G-Helper is for ASUS, and what to use here.</span></a>
+    </div>
+  </div></section>
+</main>
+<footer><div class="in">
+  <nav aria-label="Footer"><a href="/">Home</a><a href="/fan-control/">Lenovo Legion fan control</a><a href="/undervolt/">Undervolt a Legion laptop</a><a href="/lenovo-vantage-alternative/">Lenovo Vantage alternatives</a><a href="/g-helper-for-lenovo-legion/">G-Helper for Lenovo Legion</a><a href="/install/">Install Legion Marshal</a><a href="https://github.com/Khisrav/legion-marshal/issues">Report a problem</a></nav>
+  <p>Legion Marshal is an independent community project. It is not affiliated with, endorsed by or supported by Lenovo. "Lenovo", "Legion", "LOQ" and "IdeaPad" are trademarks of Lenovo. Other names belong to their owners.</p>
+  <p>Free software under the <a href="https://github.com/Khisrav/legion-marshal/blob/main/LICENSE">GNU GPL v3</a>. This site uses no cookies and no analytics.</p>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,48 @@
+name: Release
+
+# Push a tag such as v0.2.0 to build the installer and zips and open a DRAFT release. Nothing is public until you publish it.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Check that the tag matches the version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, but Directory.Build.props says $version" }
+      - name: Patch the library
+        shell: pwsh
+        run: ./tools/apply-patches.ps1
+      - run: dotnet test tests/LegionMarshal.Core.Tests -c Release
+      - name: Install Inno Setup if the runner doesn't have it
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
+      - name: Build the installer and the zips
+        shell: pwsh
+        run: ./tools/publish.ps1 -RequireInstaller
+      - name: Release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $text = Get-Content CHANGELOG.md -Raw
+          $match = [regex]::Match($text, "(?ms)^## \[?$([regex]::Escape($version))\b.*?\r?\n(.*?)(?=^## |\z)")
+          if (-not $match.Success) { throw "CHANGELOG.md has no section for $version" }
+          $match.Groups[1].Value.Trim() | Set-Content notes.md -Encoding utf8
+      - name: Create the draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-Item publish/*-setup.exe, publish/*.zip) publish/SHA256SUMS.txt --draft --verify-tag --title "Legion Marshal $env:GITHUB_REF_NAME" --notes-file notes.md
